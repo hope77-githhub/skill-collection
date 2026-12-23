@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>내 스킬 우주</title>
+  <meta name="theme-color" content="#0b0b10">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="vendor/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="vendor/fonts/orbit.css">
+  <link rel="stylesheet" href="css/transitions.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-view="space">
+  <a class="skip" href="#ask-input">하고 싶은 일 입력으로 건너뛰기</a>
+
+  <div id="boot" class="boot"><p>우주를 여는 중이에요.</p><p>이 화면이 계속 보이면 파일을 직접 연 거예요. 터미널의 <b>ai_skill</b> 폴더에서 <b>python3 main.py</b>를 실행한 다음 <b>http://127.0.0.1:8530</b>으로 들어와 주세요.</p></div>
+
+  <div id="pages" class="pages t-page-slide" data-page="1">
+    <div class="t-page" data-page-id="1">
+      <div id="space" class="space"></div>
+      <div id="labels" class="labels" aria-hidden="true"></div>
+    </div>
+    <main id="list" class="list t-page" data-page-id="2" inert></main>
+  </div>
+
+  <header class="top">
+    <h1 class="title"><button type="button" id="home" title="전체 스킬 보기">내 스킬 우주</button></h1>
+    <p id="count" class="count"></p>
+    <div class="tools">
+      <button type="button" class="ghost motion t-press" id="motion" aria-pressed="false"></button>
+      <div class="tabs" role="group" aria-label="보기 방식">
+        <span class="tabs-pill" aria-hidden="true"></span>
+        <button type="button" data-view-to="space" aria-pressed="true">우주</button>
+        <button type="button" data-view-to="list" aria-pressed="false">목록</button>
+      </div>
+      <button type="button" class="ghost t-press" id="guide-open" aria-label="스킬 보는 법"><span class="long">스킬 보는 법</span><span class="short" aria-hidden="true">?</span></button>
+    </div>
+  </header>
+
+  <nav id="index" class="index" aria-label="모음집별 스킬"></nav>
+
+  <aside id="panel" class="panel t-panel-slide" data-open="false" aria-label="스킬 설명" inert></aside>
+
+  <form id="ask" class="ask" role="search" autocomplete="off">
+    <div id="results" class="results t-dropdown" data-origin="bottom-center" role="region" aria-live="polite" aria-label="추천 스킬" hidden></div>
+    <div class="ask-box">
+      <label for="ask-input">무엇을 하고 싶으세요?</label>
+      <input id="ask-input" type="text" maxlength="200" enterkeyhint="search" spellcheck="false" placeholder="예: 모달이 부드럽게 열리게 하고 싶어">
+      <button type="submit" class="primary t-press">스킬 찾기</button>
+    </div>
+    <div class="samples" id="samples">
+      <button type="button" class="t-press">에러가 나는데 원인을 모르겠어</button>
+      <button type="button" class="t-press">PDF 여러 개를 합치고 싶어</button>
+      <button type="button" class="t-press">새 앱을 만들고 싶은데 뭐부터 하지</button>
+    </div>
+  </form>
+
+  <dialog id="guide" class="sheet" aria-labelledby="guide-title">
+    <h2 id="guide-title">스킬 보는 법</h2>
+    <p>스킬은 Claude에게 주는 작업 지침서예요. 이름을 외우지 않아도 돼요. 하고 싶은 일을 적으면 맞는 스킬을 찾아 드려요.</p>
+    <div id="guide-body"></div>
+    <h3>화면 조작</h3>
+    <p>끌면 돌아가고, 휠이나 두 손가락으로 가까워져요. 모음집을 누르면 그 안의 스킬이 보이고, 스킬을 누르면 설명이 열려요. <kbd>Esc</kbd>는 한 단계 뒤로, <kbd>/</kbd>는 바로 입력하기예요.</p>
+    <form method="dialog"><button class="primary t-press">닫기</button></form>
+  </dialog>
+
+  <dialog id="source" class="sheet wide" aria-labelledby="source-title">
+    <h2 id="source-title">지침서 원문</h2>
+    <p id="source-path" class="path"></p>
+    <pre id="source-text" tabindex="0"></pre>
+    <form method="dialog"><button class="primary t-press">닫기</button></form>
+  </dialog>
+
+  <div id="toast" class="toast t-toast" role="status"></div>
+  <noscript><p class="noscript">이 페이지는 JavaScript가 켜져 있어야 볼 수 있어요.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,227 @@
+{
+ "Jakubantalik/transitions.dev": {
+  "checked": "2026-12-23",
+  "skills": {
+   "refine-live": {
+    "path": "refine/.agents/skills/refine-live",
+    "description": "In-chat fallback for the Timeline Inspector Refine agent. Use when the user runs `/refine live`, asks to \"refine live\", \"go live\", or answer refine jobs — but ONLY when no persistent agent is wired (no `npx transitions-refine live`). Prefer `npx transitions-refine live` for run-and-forget (relay spawns agent per click, no idle credit burn). This skill long-polls the relay, posts suggestions, handles scan/apply jobs.",
+    "size": 23847,
+    "files": 1,
+    "scripts": 0,
+    "deep": true
+   },
+   "transitions-agent": {
+    "path": "agent/skill",
+    "description": "Scan a codebase for missing, janky, or inconsistent UI motion and fix it with transitions.dev recipes. ALWAYS use this skill when the user's message is or contains a transitions-agent command (npx transitions-agent, npx transitions-agent fix, any variant) - the command is a request for the full guided flow, not just command execution. Also use when the user asks about UI transitions, animations, motion quality, a motion score, janky or missing transitions, \"polish the motion\", \"fix the animations\", or whether the motion is good after UI changes.",
+    "size": 6367,
+    "files": 1,
+    "scripts": 0,
+    "deep": true
+   },
+   "transitions-dev": {
+    "path": "skills/transitions-dev",
+    "description": "Production-ready CSS transitions for web apps. Use when implementing notification badges, dropdowns, modals, panel reveals, page transitions, card resizes, number pop-ins, subtle number changes, text swaps, icon swaps, success checks, avatar group hovers, error state shakes, search/input clear, skeleton loaders, shimmer text, sliding tabs, tooltips, staggered text reveals, card hover tilt, plus-to-menu morph, accordions, toasts, like buttons, learn-more hovers, checkbox checks, spinning counters, toggles, AI thinking states, reasoning streams, streaming text, matrix dot loaders, banner stacking, button press and loading states, focus rings, floating labels, radios, drawers and sheets, progress bars, spinners, chips, list row enter and exit, carousels, pagination, file dropzones, rating stars, copy to clipboard, or table sort reorder. Triggers on \"add a transition\", \"animate the dropdown\", \"make the modal open smoothly\", \"swap icon\", \"page slide\", \"stagger animation\", \"open / close transition\", \"make it animate\", \"fade between\", \"success animation\", \"form error\", \"shake on invalid\", \"hover lift\", \"avatar stack hover\", \"clear the search\", \"skeleton loader\", \"loading shimmer\", \"shimmer text\", \"sliding tabs\", \"segmented control\", \"tooltip\", \"reveal text\", \"tilt card\", \"3D hover tilt\", \"cursor glare\", \"plus to menu\", \"FAB morph\", \"accordion\", \"collapsible\", \"expand / collapse\", \"disclosure\", \"toast\", \"snackbar\", \"like button\", \"heart animation\", \"learn more arrow\", \"checkbox\", \"check animation\", \"spinning counter\", \"subtle number change\", \"live stat update\", \"odometer\", \"slot machine digits\", \"toggle\", \"switch\", \"thinking states\", \"AI status line\", \"agent reasoning\", \"reasoning stream\", \"streaming text\", \"stream words in\", \"matrix loader\", \"dot loader\", \"banner stack\", \"stacked toasts\", \"button press\", \"pressable\", \"loading button\", \"focus ring\", \"focus-visible\", \"floating label\", \"radio\", \"bottom sheet\", \"drawer\", \"drag to dismiss\", \"progress bar\", \"spinner\", \"chip\", \"tag input\", \"remove tag\", \"animated list\", \"row enter / exit\", \"carousel\", \"slider gallery\", \"pagination\", \"pager\", \"dropzone\", \"file upload\", \"star rating\", \"copy button\", \"copied tooltip\", \"sort table\", \"FLIP\". Also \"motion tokens\", \"scan for ad-hoc transitions\", \"replace hardcoded durations with motion tokens\", \"tokenize my animations\", and the commands transitions reveal, transitions review, transitions apply, transitions refine.",
+    "size": 30938,
+    "files": 57,
+    "scripts": 0
+   },
+   "transitions-ds": {
+    "path": "skills/transitions-ds",
+    "description": "Motion for design-system components, from transitions.dev. Every state of buttons, icon buttons, inputs, floating labels, checkboxes, radios, switches, ratings, dropzones, date pickers, selects, dropdowns, popovers, dialogs, sheets, drawers, tooltips, toasts, toast stacks, tabs, accordions, pagination, page-by-page flows, carousels, sidebars, steppers, progress bars, spinners, dot loaders, skeletons, shimmer text, streaming text, badges, chips, table rows, table sort and number changes, plus semantic motion tokens (--motion-*), a component state matrix (hover, press, focus, disabled, loading, open, closed, enter, exit) and Radix / shadcn data-state adapters. Use when building or auditing a component library or design system, wiring shadcn/ui or Radix animations, adding hover, press, focus or loading states, or setting up motion tokens. Triggers on \"design system motion\", \"component states\", \"motion tokens for my design system\", \"animate shadcn\", \"Radix data-state animation\", \"tw-animate-css\", \"button press\", \"loading button\", \"focus ring\", \"floating label\", \"sheet / drawer animation\", \"table row enter exit\", \"sidebar collapse\", \"stepper\", \"date picker animation\", \"page by page\", \"loading text\", \"streaming text\", \"dot loader\", \"reduced motion for components\", \"scan my design system\", \"propose transitions for my components\", and the commands transitions ds scan, transitions ds reveal, transitions ds audit, transitions ds apply, transitions ds tokens.",
+    "size": 26202,
+    "files": 48,
+    "scripts": 0
+   },
+   "transitions-polish": {
+    "path": "skills/transitions-polish",
+    "description": "Polish and refine existing motion against the transitions.dev motion-token scale — duration, distance, scale, blur, and easing — plus the rules for WHEN each token applies (open/close asymmetry, hover-in vs hover-out, stagger offsets, and intent delays). An add-on to the transitions-dev skill, focused on tuning what already animates rather than adding new transitions. Use when the user asks to \"polish my transitions\", \"refine the motion\", \"tune the timing / easing\", \"make the animation feel better / less janky\", \"tighten the durations\", \"fix the stagger\", \"align to the motion tokens\", \"audit the motion\", \"review my animations\", \"scan for ad-hoc transitions\", \"tokenize my animations\", or runs the commands transitions review or transitions polish. Also drives the Refine panel's Small refinement feature. Triggers on \"motion polish\", \"transition polish\", \"refine motion\", \"timing feels off\", \"too slow / too fast\", \"stagger\", \"delay\", \"open close timing\", \"hover in out\".",
+    "size": 12757,
+    "files": 4,
+    "scripts": 0
+   },
+   "transitions-ui-generation": {
+    "path": "skills/transitions-ui-generation",
+    "description": "Make any UI, headline or image appear as if an AI agent is generating it, or show an agent working on UI already on screen. Variants: ui (a dotted wireframe drawn from the element's own structure, then the real UI behind a scan line), generation (the same in finer dots, the UI fading straight in), text (each glyph traced along its outline in flowing dots), small-text, image (sketch, halftone, colour dots, then the photo), auto, transform (an old UI morphing into a new one), scan (a band of dots sweeping over a UI on screen) and analyze (its parts tracked and labelled). Modes: skeleton, and skeleton + generation texts. Any framework. Use for a \"generation animation\", \"AI generating the UI\", \"agent building the component\", \"wireframe to UI reveal\", \"make it look generated\", \"headline generation\", \"image generation reveal\", \"morph old UI into new\", \"agent scanning the UI\", \"analyzing the screen\", or AI output being built. Commands: transitions generate, transitions generate texts, transitions generate preview.",
+    "size": 25556,
+    "files": 26,
+    "scripts": 4
+   }
+  }
+ },
+ "kalil0321/reverse-api-engineer": {
+  "checked": "2026-12-23",
+  "skills": {
+   "reverse-api-engineer": {
+    "path": "skills/reverse-api-engineer",
+    "description": "Reverse engineer a website's private HTTP API into a typed, runnable client (Python, TypeScript, Go and 7 more) with the reverse-api-engineer CLI. A browser performs the task while rae reads the site's real network traffic, then a model writes the client. Use when the user wants to call a site programmatically and it has no public API, or the public one lacks what the browser can do. Skip it when an official API or SDK already covers the task.",
+    "size": 7679,
+    "files": 4,
+    "scripts": 0
+   }
+  }
+ },
+ "nextlevelbuilder/ui-ux-pro-max-skill": {
+  "checked": "2026-12-23",
+  "skills": {
+   "banner-design": {
+    "path": ".claude/skills/banner-design",
+    "description": "Design banners for social media, ads, website heroes, creative assets, and print. Multiple art direction options with optional generated or supplied visuals. Actions: design, create, generate banner. Platforms: Facebook, Twitter/X, LinkedIn, YouTube, Instagram, Google Display, website hero, print. Styles: minimalist, gradient, bold typography, photo-based, illustrated, geometric, retro, glassmorphism, 3D, neon, duotone, editorial, collage.",
+    "size": 7010,
+    "files": 2,
+    "scripts": 0
+   },
+   "brand": {
+    "path": ".claude/skills/brand",
+    "description": "Brand voice, visual identity, messaging frameworks, asset management, brand consistency. Activate for branded content, tone of voice, marketing assets, brand compliance, style guides.",
+    "size": 3916,
+    "files": 19,
+    "scripts": 6
+   },
+   "design": {
+    "path": ".claude/skills/design",
+    "description": "Comprehensive design skill: brand identity, design tokens, UI styling, logo generation (55 styles, Gemini, Atlas Cloud, MuAPI, or MartLLM AI), corporate identity program (50 deliverables, CIP mockups), HTML presentations (Chart.js), banner design (22 styles, social/ads/web/print), icon design (15 styles, SVG, Gemini 3.1 Pro), social photos (HTML→screenshot, multi-platform). Actions: design logo, create CIP, generate mockups, build slides, design banner, generate icon, create social photos, social media images, brand identity, design system. Platforms: Facebook, Twitter, LinkedIn, YouTube, Instagram, Pinterest, TikTok, Threads, Google Ads.",
+    "size": 15708,
+    "files": 42,
+    "scripts": 15
+   },
+   "design-system": {
+    "path": ".claude/skills/design-system",
+    "description": "Token architecture, component specifications, and slide generation. Three-layer tokens (primitive→semantic→component), CSS variables, spacing/typography scales, component specs, strategic slide creation. Use for design tokens, systematic design, brand-compliant presentations.",
+    "size": 7414,
+    "files": 34,
+    "scripts": 17
+   },
+   "slides": {
+    "path": ".claude/skills/slides",
+    "description": "Create strategic HTML presentations with Chart.js, design tokens, responsive layouts, copywriting formulas, and contextual slide strategies.",
+    "size": 1718,
+    "files": 6,
+    "scripts": 0
+   },
+   "ui-styling": {
+    "path": ".claude/skills/ui-styling",
+    "description": "Create beautiful, accessible user interfaces with shadcn/ui components (built on Radix UI + Tailwind), Tailwind CSS utility-first styling, and canvas-based visual designs. Use when building user interfaces, implementing design systems, creating responsive layouts, adding accessible components (dialogs, dropdowns, forms, tables), customizing themes and colors, implementing dark mode, generating visual designs and posters, or establishing consistent styling patterns across applications.",
+    "size": 10943,
+    "files": 98,
+    "scripts": 4
+   },
+   "ui-ux-pro-max": {
+    "path": ".claude/skills/ui-ux-pro-max",
+    "description": "UI/UX design intelligence for web, mobile, and desktop. This skill should be used when designing, building, reviewing, or fixing interfaces, including pages, components, design systems, accessibility, interaction, responsive layout, typography, color, charts, and stack-specific UI implementation. Searchable local data: 80 searchable styles (51 active), 194 product palettes and reasoning profiles, 74 font pairings, 141 UX guidelines, 105 icons, 20 GSAP presets, 25 chart types, and 23 stacks.",
+    "size": 18675,
+    "files": 92,
+    "scripts": 36
+   }
+  }
+ },
+ "obra/superpowers": {
+  "checked": "2026-12-23",
+  "skills": {
+   "brainstorming": {
+    "path": "skills/brainstorming",
+    "description": "You MUST use this before any creative work - creating features, building components, adding functionality, modifying behavior, or planning anything new, in software or out of it (a talk, a business, a renovation).",
+    "size": 17707,
+    "files": 8,
+    "scripts": 4
+   },
+   "diagnosing-superpowers": {
+    "path": "skills/diagnosing-superpowers",
+    "description": "Use when a superpowers session went wrong and your human partner wants to know why — repeated work, ignored plans, stumbles, poor results, a skill that didn't fire, \"it took too long\", \"why is it so expensive\", \"what is it doing\" — or wants to build a bug report for the superpowers maintainers, for the current session or a past one identified by id or path, on any harness.",
+    "size": 6937,
+    "files": 20,
+    "scripts": 0
+   },
+   "dispatching-parallel-agents": {
+    "path": "skills/dispatching-parallel-agents",
+    "description": "Use when facing 2+ independent tasks that can be worked on without shared state or sequential dependencies",
+    "size": 6052,
+    "files": 1,
+    "scripts": 0
+   },
+   "executing-plans": {
+    "path": "skills/executing-plans",
+    "description": "Use when executing an implementation plan in the current session as the implementer yourself — your human partner chose inline execution, or no subagent tool is available",
+    "size": 19820,
+    "files": 3,
+    "scripts": 0
+   },
+   "finishing-a-development-branch": {
+    "path": "skills/finishing-a-development-branch",
+    "description": "Use when implementation is complete, all tests pass, and you need to decide how to integrate the work",
+    "size": 11324,
+    "files": 1,
+    "scripts": 0
+   },
+   "receiving-code-review": {
+    "path": "skills/receiving-code-review",
+    "description": "Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical rigor and verification, not performative agreement or blind implementation",
+    "size": 6165,
+    "files": 1,
+    "scripts": 0
+   },
+   "requesting-code-review": {
+    "path": "skills/requesting-code-review",
+    "description": "Use when completing tasks, implementing major features, or before merging to verify work meets requirements",
+    "size": 2518,
+    "files": 2,
+    "scripts": 0
+   },
+   "subagent-driven-development": {
+    "path": "skills/subagent-driven-development",
+    "description": "Use when executing implementation plans with independent tasks in the current session",
+    "size": 19865,
+    "files": 16,
+    "scripts": 0
+   },
+   "systematic-debugging": {
+    "path": "skills/systematic-debugging",
+    "description": "Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes",
+    "size": 9512,
+    "files": 6,
+    "scripts": 2
+   },
+   "test-driven-development": {
+    "path": "skills/test-driven-development",
+    "description": "Use when implementing any feature or bugfix, before writing implementation code",
+    "size": 9556,
+    "files": 2,
+    "scripts": 0
+   },
+   "using-git-worktrees": {
+    "path": "skills/using-git-worktrees",
+    "description": "Use when starting feature work that needs isolation from current workspace or before executing implementation plans - ensures an isolated workspace exists via native tools or git worktree fallback",
+    "size": 8659,
+    "files": 1,
+    "scripts": 0
+   },
+   "using-superpowers": {
+    "path": "skills/using-superpowers",
+    "description": "Use when starting any conversation - establishes how to find and use skills, requiring skill invocation before ANY response including clarifying questions",
+    "size": 3180,
+    "files": 8,
+    "scripts": 0
+   },
+   "verification-before-completion": {
+    "path": "skills/verification-before-completion",
+    "description": "Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running verification commands and confirming output before making any success claims; evidence before assertions always",
+    "size": 3598,
+    "files": 1,
+    "scripts": 0
+   },
+   "writing-plans": {
+    "path": "skills/writing-plans",
+    "description": "Use when you have a spec or requirements for a multi-step task, before touching code",
+    "size": 10289,
+    "files": 1,
+    "scripts": 0
+   },
+   "writing-skills": {
+    "path": "skills/writing-skills",
+    "description": "Use when creating new skills, editing existing skills, or verifying skills work before deployment",
+    "size": 16720,
+    "files": 10,
+    "scripts": 1
+   }
+  }
+ }
+}
