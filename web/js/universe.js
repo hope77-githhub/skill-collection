@@ -723,8 +723,11 @@ export class Universe {
       for (const q of s.rim) { const y = v.copy(q).project(this.camera).y; low = Math.min(low, y); high = Math.max(high, y); }
       const want = this.level === 'all' && settled, gap = 5;
       const below = ((mid - low) / 2) * h + gap;
-      // 아래에 자리가 없으면 위에 붙이고, 전체 화면에서는 이름을 숨기지 않는다
-      if (!place(s.label, s.group.position, 0, below, want, false, 'edge') && want && !place(s.label, s.group.position, 0, -((high - mid) / 2) * h - gap - s.label.h, true, false, 'edge')) place(s.label, s.group.position, 0, below, true, true, 'edge');
+      // 아래에 자리가 없으면 조금 비키거나 위에 붙이고, 전체 화면에서는 이름을 숨기지 않는다
+      const above = -((high - mid) / 2) * h - gap - s.label.h;
+      const spots = [[0, below], [14, below], [-14, below], [28, below], [-28, below], [0, below - 14], [0, below + 14], [0, above], [42, below], [-42, below], [0, below + s.label.h]];
+      const tries = want ? [this.flight ? 0 : s.side ?? 0, ...spots.keys()] : [0];
+      if (!tries.some((k) => place(s.label, s.group.position, ...spots[k], want, false, 'edge') && ((s.side = k), true)) && want) place(s.label, s.group.position, ...spots[0], true, true, 'edge');
     }
   }
 }

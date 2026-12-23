@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 REPO_ONLY = [
     ("인스타에 올릴 할인 배너 만들어줘", "banner-design"),
-    ("우리 가게 로고 만들어줘", "design"),
+    ("유튜브 썸네일 만들어줘", "design"),
     ("투자 설명용 슬라이드를 html로 만들어줘", "slides"),
     ("브랜드 말투랑 색 정리해줘", "brand"),
     ("색이랑 간격을 디자인 토큰으로 정리하고 싶어", "design-system"),
@@ -17,8 +17,9 @@ REPO_ONLY = [
     ("애니메이션 속도가 제각각이라 맞추고 싶어", "transitions-polish"),
     ("공통 컴포넌트에 움직임 규칙을 정하고 싶어", "transitions-ds"),
     ("카드가 AI가 그리는 것처럼 나타나면 좋겠어", "transitions-ui-generation"),
+    ("카드가 점선 밑그림부터 그려지면서 나타나게 해줘", "transitions-ui-generation"),
     ("인스타에 올릴 할인 배너 만들고 싶어", "banner-design"),
-    ("카페 로고를 만들고 싶은데", "design"),
+    ("인스타 이미지 만들고 싶은데", "design"),
     ("우리 앱 움직임 점수 매겨줘", "transitions-agent"),
     ("화면 보면서 애니메이션 조절하고 싶어", "refine-live"),
 ]
@@ -54,7 +55,9 @@ CASES = [
     ("바꾼 기능이 실제로 동작하는지 확인해줘", "verify"),
     ("프로젝트 전체를 타입스크립트로 옮기고 싶어", "batch"),
     ("안 쓰는 스킬 정리하고 싶어", "doctor"),
-    ("서비스 흐름도 그려줘", "artifact-diagramming"),
+    ("서비스 흐름도 그려줘", "diagram-design"),
+    ("우리 회사 조직도 그려줘", "diagram-design"),
+    ("프로젝트 일정을 간트 차트로 그려줘", "diagram-design"),
 ]
 
 
@@ -87,6 +90,63 @@ class MatchTest(unittest.TestCase):
         for q, want in REPO_ONLY:
             with self.subTest(q=q):
                 self.assertEqual((m.find(q) or [{"id": None}])[0]["id"], want)
+
+    def test_removed_features_do_not_point_to_design(self):
+        """design 스킬에서 외부 AI 키가 필요한 기능(로고, 아이콘, 명함과 간판 시안)을 뺐다."""
+        for q in ("우리 가게 로고 만들어줘", "카페 로고를 만들고 싶은데", "앱 아이콘 그려줘",
+                  "우리 가게 명함 만들어줘", "간판 시안 만들어줘"):
+            with self.subTest(q=q):
+                self.assertNotIn("design", [r["id"] for r in self.m.find(q, weak=True)])
+
+    def test_no_skill_makes_logos_so_nothing_is_sure(self):
+        """만들어 줄 스킬이 없는 것을 부탁하면 다른 스킬을 확실한 답으로 내지 않는다."""
+        for q in ("로고 디자인", "로고 디자인 해줘", "명함 디자인 해줘", "간판 디자인", "브랜드 로고 만들어줘", "로고를 새로 하나 만들고 싶어",
+                  "아이콘 세트 디자인", "앱 아이콘 그려줘", "logo design", "design an app icon", "create a logo for my brand", "make a logo"):
+            with self.subTest(q=q):
+                self.assertEqual(self.m.find(q), [])
+                self.assertNotIn("design", [r["id"] for r in self.m.find(q, weak=True)])
+
+    def test_logo_in_another_request_is_fine(self):
+        for q, want in (("로고 규칙 정리해줘", "brand"), ("홈페이지에 로고 넣어줘", "frontend-design:frontend-design"),
+                        ("로고에 맞춰 할인 배너 만들어줘", "banner-design"), ("어울리는 아이콘 골라줘", "ui-ux-pro-max")):
+            with self.subTest(q=q):
+                self.assertEqual((self.m.find(q) or [{"id": None}])[0]["id"], want)
+        self.assertIn("frontend-design:frontend-design", [r["id"] for r in self.m.find("명함 디자인이랑 홈페이지 만들어줘", weak=True)])
+
+    def test_a_skill_that_makes_logos_is_recommended(self):
+        skills = fake_skills()
+        maker = {**next(s for s in skills if s["id"] == "design"), "id": "logo-kit", "call": "logo-kit", "name": "logo-kit", "keys": ["로고 디자인", "로고 만들"]}
+        self.assertEqual(match.Matcher([*skills, maker]).find("로고 디자인 해줘")[0]["id"], "logo-kit")
+
+    def test_plain_word_is_not_a_skill_name(self):
+        """design, brand 는 평범한 말이기도 해서 콕 집어 불렀을 때만, 다른 이름은 온전한 낱말일 때만 이름으로 본다."""
+        for q in ("/design", "design", "design 스킬 써줘", "/design 인스타 이미지"):
+            with self.subTest(q=q):
+                self.assertEqual(self.m.find(q)[0]["id"], "design")
+        for q in ("design a database schema", "find the loophole", "initial setup", "/design-system"):
+            with self.subTest(q=q):
+                self.assertFalse({"design", "loop", "init"} & {r["id"] for r in self.m.find(q)})
+        for q, want in (("superpowers:brainstorming", "superpowers:brainstorming"), ("simplify this code", "simplify"), ("ship it", "ship"),
+                        ("계약서.docx에서 날짜만 바꿔줘", "anthropic-skills:docx"), ("design a landing page", "frontend-design:frontend-design")):
+            with self.subTest(q=q):
+                self.assertEqual((self.m.find(q) or [{"id": None}])[0]["id"], want)
+
+    def test_card_news_is_not_credit_card_news(self):
+        for q in ("신용카드 뉴스 찾아줘", "신용카드 뉴스 요약해줘", "신용카드뉴스 찾아줘"):
+            with self.subTest(q=q):
+                self.assertEqual(self.m.find(q), [])
+        for q in ("카드뉴스 만들어줘", "카드 뉴스 만들어줘", "인스타 카드뉴스 5장 만들어줘", "카드뉴스 5장 만들어줘", "카드뉴스를 만들고 싶어"):
+            with self.subTest(q=q):
+                self.assertEqual((self.m.find(q) or [{"id": None}])[0]["id"], "design")
+
+    def test_diagram_requests(self):
+        for q in ("서비스 흐름도 그려줘", "앱 구조도 만들어줘", "회사 연혁을 타임라인으로 그려줘", "이 과정을 그림으로 설명해줘",
+                  "mermaid로 그린 걸 예쁘게 다시 그려줘", "draw a flowchart", "순서도"):
+            with self.subTest(q=q):
+                self.assertEqual((self.m.find(q) or [{"id": None}])[0]["id"], "diagram-design")
+        for q in ("인도식 카레 레시피 알려줘", "월별 매출 그래프 그려줘", "두 사람 관계도 알려줘"):
+            with self.subTest(q=q):
+                self.assertNotIn("diagram-design", [r["id"] for r in self.m.find(q)])
 
     def test_unrelated_request_finds_nothing(self):
         for q in ("오늘 저녁 뭐 먹지", "안녕", "ㅋㅋㅋ", "", "   ", "?!"):
