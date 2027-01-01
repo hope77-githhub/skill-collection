@@ -3,7 +3,7 @@
 const USES = ['design', 'build', 'review', 'docs', 'research', 'auto', 'manage', 'unknown'];
 const table = (...colors) => Object.fromEntries(USES.map((u, i) => [u, colors[i] ?? colors[0]]));
 
-/** mat 바닥, shell 키보드 몸통, print 몸통에 찍힌 글자, key 설명이 적히는 밝은 키, cap 쓰임새별 키, on 그 키 위의 글자, hue 밝은 키 위의 이름, down 눌린 키, glow 와 lift 는 지금 보고 있는 단계에 곱하고 더하는 빛 */
+/** mat 바닥, shell 키보드 몸통, print 몸통에 찍힌 글자, key 설명이 적히는 밝은 키, cap 기능별 키, on 그 키 위의 글자, hue 밝은 키 위의 이름, down 눌린 키, glow 와 lift 는 지금 보고 있는 단계에 곱하고 더하는 빛 */
 export const LOOKS = {
   candy: {
     mat: '#1d6a68', shell: '#f2efe8', print: '#4a4740', key: '#fffdf8', ink: '#23302f', soft: '#52605e', off: '#dfdbd1', dim: '#d8d3c8', glow: '#ffd969', lift: '#000000', down: '#17403f', onDown: '#ffffff',
@@ -40,7 +40,7 @@ export function readable(color, on, least = 5) {
   return to;
 }
 
-/** 묶음 하나의 색. 쓰임새는 위 표에서, 모음집은 설명집에 적힌 색에서 만든다. */
+/** 묶음 하나의 색. 기능은 위 표에서, 모음집은 설명집에 적힌 색에서 만든다. */
 export function groupColors(look, group) {
   const known = look.cap[group.id];
   if (known) return { cap: known, ink: look.on[group.id], well: look.well?.[group.id] ?? known };

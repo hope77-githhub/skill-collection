@@ -35,7 +35,7 @@ const finish = (board) => ({ signs: [], wells: [], ...board, W: board.W + PAD * 
 export function homeBoard({ groups, mine, total }, view) {
   const narrow = isNarrow(view), many = groups.length > 8, W = Math.min(view.w - PAD * 2, 1180), keys = [], wells = [], signs = [];
   const cols = narrow ? 2 : many ? (W > 900 ? 5 : 4) : W > 760 ? 4 : 3, rows = rowsOf(groups.length, cols).length;
-  const head = HEAD + 7, fn = narrow ? 52 : 56, space = narrow ? 56 : 60, gap = 16, fnCols = narrow ? 3 : 6;
+  const head = HEAD + 7, fn = 62, space = narrow ? 56 : 60, gap = 16, fnCols = narrow ? 2 : W > 900 ? 6 : 4;
   const fnRows = Math.max(1, Math.ceil(mine.length / fnCols));
   const d = clamp((view.h - PAD * 2 - head - fn * fnRows - gap - space) / rows, narrow ? 94 : many ? 96 : 118, narrow ? 132 : 196);
 
@@ -56,7 +56,7 @@ export function homeBoard({ groups, mine, total }, view) {
 export function groupBoard({ have, rest }, view) {
   const narrow = isNarrow(view), max = view.w - PAD * 2, n = Math.max(have.length, rest.length);
   const most = narrow ? 2 : clamp(Math.floor(max / 222), 2, 6), cols = clamp(n, narrow ? 2 : Math.min(3, most), most);
-  const w = Math.min(max / cols, 300), W = w * cols, d = narrow ? 150 : 148, keys = [], wells = [], signs = [];
+  const w = Math.min(max / cols, 300), W = w * cols, d = narrow ? 164 : 154, keys = [], wells = [], signs = [];
   let z = 0;
   for (const [text, items] of [['설치한 스킬', have], ['설치 전', rest]]) {
     if (!items.length) continue;
@@ -89,7 +89,7 @@ function stack(groups, L, M, c) {
 
 /** 모든 키 판. 화면 비율에 맞춰 이름이 가장 크게 보이는 배치를 고른다. 좁은 화면에서는 이름이 읽히는 폭을 지키고 아래로 길어진다. */
 export function everyBoard(groups, view) {
-  const narrow = isNarrow(view), unit = { w: 1, d: narrow ? .5 : .6, head: narrow ? .32 : .31, gap: .1, lane: .2 }, least = narrow ? 104 : 100, good = 124, most = 150;
+  const narrow = isNarrow(view), unit = { w: 1, d: narrow ? .46 : .5, head: .25, gap: .08, lane: .16 }, least = 138, good = 156, most = 186;       // 파일명과 한국어 이름, 두 줄이 읽히는 크기
   let best = null;
   for (let M = 1; M <= 6; M++) for (let L = 2; L <= 14; L++) {
     const p = stack(groups, L, M, unit), px = Math.min((view.w - PAD * 2) / p.W, most);

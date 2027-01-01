@@ -54,6 +54,7 @@ h2:focus { outline: none; }
 
 .tip { position: fixed; z-index: 9; left: 0; top: 0; display: grid; width: max-content; max-width: min(330px, 84vw); padding: 10px 14px 11px; border-radius: 13px; background: var(--paper); color: var(--ink); box-shadow: 0 8px 28px rgba(0, 0, 0, .28); font-size: 14.5px; line-height: 1.5; pointer-events: none; }
 .tip b { font-size: 15.5px; font-weight: 700; }
+.tip strong { font-weight: 650; }
 
 /* ---------- 위쪽 */
 .top { position: fixed; z-index: 6; inset: 0 var(--panel-w) auto 0; display: flex; align-items: center; gap: 14px; padding: 16px 20px 12px; pointer-events: none; transition: right var(--panel-open-dur) var(--panel-ease); }
@@ -195,7 +196,7 @@ body[data-view='list'] { --bg: var(--paper); --on: var(--ink); --on-soft: var(--
 .list h2::before { content: ''; display: inline-block; width: 15px; height: 15px; margin-inline-end: 11px; border-radius: 5px; background: var(--c); }
 .list section > p { display: flex; flex-wrap: wrap; gap: 0 14px; margin-bottom: 8px; color: var(--soft); }
 .list li + li { border-top: 1px solid var(--line); }
-.list li button { display: grid; grid-template-columns: 210px 1fr 132px; gap: 1px 20px; align-items: baseline; width: 100%; padding: 12px; transition: background var(--quick); border-radius: 10px; }
+.list li button { display: grid; grid-template-columns: 250px 1fr 132px; gap: 1px 20px; align-items: baseline; width: 100%; padding: 12px; transition: background var(--quick); border-radius: 10px; }
 .list li button:hover, .list [aria-current] { background: var(--tint); }
 .list strong { font-weight: 700; }
 .list code { grid-row: 2; font: 450 14px 'Pretendard'; color: var(--soft); }

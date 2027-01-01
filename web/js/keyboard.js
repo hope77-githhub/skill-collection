@@ -54,13 +54,13 @@ function slab(w, h, d, r, bevel) {
 
 // ---------------------------------------------------------------- 키에 새기는 글자. 크기는 화면 픽셀로 적는다.
 
-/** 낱말 단위로 줄을 바꾸고, max 줄을 넘으면 말줄임표를 붙인다. 아주 긴 영어 이름은 중간에서 끊는다. */
+/** 낱말 단위로 줄을 바꾸고, max 줄을 넘으면 말줄임표를 붙인다. 긴 파일명은 붙임표 뒤에서, 그것도 없으면 중간에서 끊는다. */
 export function wrap(x, text, font, width, max = 9) {
   x.font = font;
   const words = text.split(' ').flatMap((w) => {
     if (x.measureText(w).width <= width) return [w];
     const out = []; let part = '';
-    for (const c of w) { if (part && x.measureText(part + c).width > width) { const cut = part.lastIndexOf('-') + 1; out.push(cut > 2 ? part.slice(0, cut) : part); part = cut > 2 ? part.slice(cut) : ''; } part += c; }
+    for (const c of w) { if (part && x.measureText(part + c).width > width) { const cut = Math.max(...['-', ':', '_', '/'].map((m) => part.lastIndexOf(m))) + 1; out.push(cut > 2 ? part.slice(0, cut) : part); part = cut > 2 ? part.slice(cut) : ''; } part += c; }
     return [...out.map((p) => p + '\u0000'), part];            // \u0000: 앞 조각과 띄어 쓰지 않고 다음 줄로 넘긴다
   });
   const lines = [];
@@ -76,12 +76,12 @@ export function wrap(x, text, font, width, max = 9) {
   return [...lines.slice(0, max - 1), `${last.trimEnd()}…`];
 }
 
-/** 칸에 들어가는 가장 큰 글자 크기를 찾는다 */
+/** 칸에 들어가는 가장 큰 글자 크기를 찾는다. 파일명은 붙임표나 쌍점 뒤에서 줄을 바꿀 수 있다 */
 function fit(x, text, weight, width, height, big, small, max) {
   for (let size = big; ; size -= .5) {
     const font = `${weight} ${size}px ${FONT}`, lines = wrap(x, text, font, width, 99);
     if (size <= small) return { font, size, lines: wrap(x, text, font, width, max) };
-    if (lines.length <= max && lines.length * size * 1.2 <= height && lines.every((l) => x.measureText(l).width <= width) && !text.split(' ').some((w) => x.measureText(w).width > width)) return { font, size, lines };
+    if (lines.length <= max && lines.length * size * 1.2 <= height && lines.every((l) => x.measureText(l).width <= width) && !text.split(/ |(?<=[-:_/])/).some((w) => x.measureText(w).width > width)) return { font, size, lines };
   }
 }
 
@@ -103,17 +103,23 @@ function paint(x, k, w, h, c) {
     x.font = a; const wa = x.measureText(k.label).width; x.font = b; const wb = x.measureText(k.count).width, left = (w - wa - wb - 10) / 2;
     write(x, [k.label], a, c.ink, left, 0, h); write(x, [k.count], b, c.soft, left + wa + 10, 0, h);
   } else if (k.kind === 'mini') {
-    const t = fit(x, k.label, 700, W, h - 6, w > 150 ? 16.5 : 14.5, 12.5, 3);
-    write(x, t.lines, t.font, c.ink, pad, (h - t.lines.length * t.size * 1.2) / 2, t.size * 1.2);
+    const sub = k.sub ? 17 : 0, t = fit(x, k.label, 750, W, h - 6 - sub, w > 150 ? 16 : 14.5, 11.5, 2), all = t.lines.length * t.size * 1.18 + sub;
+    const y = write(x, t.lines, t.font, c.ink, pad, (h - all) / 2, t.size * 1.18);
+    if (sub) write(x, wrap(x, k.sub, `500 12.5px ${FONT}`, W, 1), `500 12.5px ${FONT}`, c.soft, pad, y, sub);
   } else if (k.kind === 'skill') {
-    const t = fit(x, k.label, 750, W, 44, w < 190 ? 15.5 : 17, 14, 2), y = write(x, t.lines, t.font, c.ink, pad, pad - 2, t.size * 1.28) + 4, small = w < 190 ? 12.5 : 13.5;
+    const t = fit(x, k.label, 780, W, 44, w < 190 ? 16 : 17.5, 14, 2), small = w < 190 ? 12.5 : 13.5;
+    let y = write(x, t.lines, t.font, c.ink, pad, pad - 2, t.size * 1.22) + 2;
+    if (k.sub) y = write(x, wrap(x, k.sub, `650 ${small}px ${FONT}`, W, 1), `650 ${small}px ${FONT}`, c.body, pad, y, small * 1.5) + 1;
     const font = `450 ${small}px ${FONT}`;
     write(x, wrap(x, k.note, font, W, Math.max(1, Math.floor((h - y - pad + 4) / (small * 1.42)))), font, c.soft, pad, y, small * 1.42);
   } else if (k.kind === 'hero') {
-    const big = clamp(Math.min(w * .062, h * .2), 21, 38), t = fit(x, k.label, 800, W, h * .5, big, 18, 2), small = w < 420 ? 13.5 : 16, left = pad + (w > 420 ? 9 : 0), y = write(x, t.lines, t.font, c.ink, left, pad + (h > 130 ? 6 : 0), t.size * 1.24) + 4;
+    const big = clamp(Math.min(w * .062, h * .2), 21, 38), t = h < 130 ? fit(x, k.label, 800, W, h * .5, big, 14, 1) : fit(x, k.label, 800, W, h * .5, big, 18, 2), small = w < 420 ? 13.5 : 16, left = pad + (w > 420 ? 9 : 0);
+    let y = write(x, t.lines, t.font, c.ink, left, pad + (h > 130 ? 6 : 0), t.size * 1.24) + 2;
+    if (k.sub && h > 76) y = write(x, wrap(x, k.sub, `650 ${small + 1}px ${FONT}`, W, 1), `650 ${small + 1}px ${FONT}`, c.ink, left, y, small * 1.6);
     const font = `500 ${small}px ${FONT}`, foot = k.hint ? small * 1.6 : 0, room = Math.floor((h - y - pad - foot) / (small * 1.48));
     if (room > 0) write(x, wrap(x, k.note, font, W - (w > 420 ? 30 : 0), room), font, c.ink, left, y, small * 1.48);
-    if (k.hint) write(x, wrap(x, k.hint, `700 ${small}px ${FONT}`, W, 1), `700 ${small}px ${FONT}`, c.ink, left, Math.max(y - 2, h - pad - foot), foot);
+    x.font = `700 ${small}px ${FONT}`;
+    if (k.hint) write(x, [x.measureText(k.hint).width <= W ? k.hint : k.hintShort], `700 ${small}px ${FONT}`, c.ink, left, Math.max(y - 2, h - pad - foot), foot);
   } else {                                                       // part, step, act, next: 짧은 이름과 작은 설명
     const num = k.num ? `${k.num}  ` : '', t = fit(x, num + k.label, 700, W, k.note ? h - 22 : h - 8, clamp(w * .1, 14, 18), 12, w < 110 ? 3 : 2), small = 13;
     const note = k.note && h > 52 ? wrap(x, k.note, `500 ${small}px ${FONT}`, W, Math.max(1, Math.floor((h - 14 - t.lines.length * t.size * 1.22) / (small * 1.35)))) : [];
@@ -122,7 +128,7 @@ function paint(x, k, w, h, c) {
   }
 }
 
-/** '개성 있는 화면 디자인, 코드 검토 외 37개' 처럼 max 줄 안에 들어가는 만큼만 이름을 적는다 */
+/** 'brainstorming, writing-plans 외 13개' 처럼 max 줄 안에 들어가는 만큼만 이름을 적는다 */
 function inside(x, k, font, W, max) {
   for (let n = Math.min(4, k.names.length); n > 0; n--) {
     const rest = k.total - n, text = k.names.slice(0, n).join(', ') + (rest ? ` 외 ${rest}개` : ''), lines = wrap(x, text, font, W, 99);
@@ -313,15 +319,15 @@ export class Keyboard {
     return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: this.env.texture(cv), transparent: true, depthWrite: false, toneMapped: false }));
   }
 
-  /** 키 하나의 색. 이름과 설명을 함께 적는 키는 밝은 바탕, 이름만 적는 키는 쓰임새 색 */
+  /** 키 하나의 색. 설명까지 적는 키는 밝은 바탕, 이름만 적는 키는 기능 색 */
   colors(k) {
     const { look } = this;
     if (k.on) return { cap: look.down, ink: look.onDown, soft: look.onDown };
     if (k.kind === 'group') { const g = groupColors(look, k.group); return { cap: g.cap, ink: g.ink, soft: g.ink }; }
     const use = k.use && { cap: look.cap[k.use.id] ?? look.cap.unknown, on: look.on[k.use.id] ?? look.on.unknown, hue: look.hue[k.use.id] ?? look.hue.unknown };
-    if (k.low && k.kind !== 'hero') return { cap: look.off, ink: readable(use ? use.hue : look.ink, look.off), soft: readable(look.soft, look.off) };
+    if (k.low && k.kind !== 'hero') return { cap: look.off, ink: readable(use ? use.hue : look.ink, look.off), soft: readable(look.soft, look.off), body: readable(look.ink, look.off) };
     if (use && k.kind !== 'skill') return { cap: use.cap, ink: use.on, soft: use.on };
-    return { cap: look.key, ink: use ? use.hue : look.ink, soft: look.soft };
+    return { cap: look.key, ink: use ? use.hue : look.ink, soft: look.soft, body: look.ink };
   }
 
   /** 크기가 같은 키끼리 한 묶음으로 만든다. 글자는 묶음마다 그림 한 장에 모아서, 키가 111개여도 그리기 명령은 몇 번이면 된다. */

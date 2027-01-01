@@ -8,7 +8,7 @@ const $ = (s) => document.querySelector(s);
 const wide = matchMedia('(min-width: 900px)');
 const SOURCES = { personal: '직접 설치', plugin: '플러그인', app: 'Claude 앱 기본', builtin: 'Claude Code 내장', project: '프로젝트 전용', repo: '아직 설치하지 않음' };
 
-let data = { systems: [], collections: [], skills: [] };   // systems 는 쓰임새, collections 는 출처가 같은 스킬 모음집
+let data = { systems: [], collections: [], skills: [] };   // systems 는 기능, collections 는 출처가 같은 스킬 모음집
 let keyboard = null;
 let current = null;          // 열려 있는 스킬
 let opener = null;           // 설명 창을 연 버튼 (닫으면 돌아갈 곳)
@@ -21,7 +21,9 @@ const keep = {
   get(key, fallback) { try { return JSON.parse(localStorage.getItem(`skill-${key}`)) ?? fallback; } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem(`skill-${key}`, JSON.stringify(value)); } catch { /* 이번에만 적용 */ } },
 };
-let grouping = keep.get('group', 'use') === 'from' ? 'from' : 'use';      // 묶는 기준: use(쓰임새) 또는 from(모음집)
+// 묶는 기준: from(설치한 모음집) 또는 use(기능). 위쪽 단추로 직접 고른 것만 기억한다.
+// 예전 판은 들어가 보기만 해도 'skill-group' 에 저장했으므로, 이름을 바꿔 그 값이 새 첫 화면을 덮지 않게 한다
+let grouping = keep.get('by', 'from') === 'use' ? 'use' : 'from';
 let pins = [].concat(keep.get('pins', [])).filter((id) => typeof id === 'string');
 
 /** 글자는 항상 텍스트로만 넣는다. 스킬 파일 내용이 코드로 실행되지 않게 하기 위해서다. */
@@ -38,6 +40,11 @@ function h(tag, props = {}, ...children) {
   return el;
 }
 const byId = (id) => data.skills.find((s) => s.id === id);
+/** 화면 어디서나 쓰는 이름은 설치된 파일명(SKILL.md 가 든 폴더 이름)이다. 같은 파일명이 둘 이상이면 앞에 플러그인이나 프로젝트 이름을 붙여 구별한다 */
+let twins = new Set();
+const nameOf = (s) => (twins.has(s.name) ? s.id : s.name);
+const koOf = (s) => (s.ko === s.name ? '' : s.ko);      // 설명집에 없는 스킬은 한국어 이름이 없다
+const about = (s) => [koOf(s), s.one].filter(Boolean).join('. ');
 const useOf = (skill) => data.systems.find((s) => s.id === skill.system);
 const collectionOf = (id) => data.collections.find((c) => c.id === id);
 const groupsOf = (by) => (by === 'use' ? data.systems : data.collections);
@@ -111,7 +118,7 @@ function toast(text, stay = false) {
   if (!stay) toastTimer = setTimeout(() => t.classList.remove('is-open'), 3600);
 }
 
-// ---------------------------------------------------------------- 주소: #/ , #/use/<쓰임새> , #/from/<모음집> , #/every , #/skill/<스킬>/<기능>
+// ---------------------------------------------------------------- 주소: #/ , #/from/<모음집> , #/use/<기능> , #/every , #/skill/<스킬>/<기능>
 // 단계마다 주소가 달라서 브라우저의 뒤로 가기, 새로고침, 즐겨찾기가 그대로 된다.
 
 const PARTS = { use: '켜는 법', how: '일하는 순서', next: '이어서 쓰기', info: '스킬 정보' };
@@ -147,12 +154,15 @@ function apply() {
   if (!skill) {
     trail = { kind, id };
     if (kind === 'use' || kind === 'from') setGrouping(kind, false);
-  } else if (trail.kind !== 'every' && !(trail.kind === 'use' && skill.system === trail.id) && !(trail.kind === 'from' && skill.collection === trail.id)) trail = { kind: grouping, id: grouping === 'use' ? skill.system : skill.collection };      // 찾기나 주소로 바로 왔으면 이 스킬이 든 묶음이 윗단계다
+  } else if (trail.kind !== 'every' && !(trail.kind === 'use' && skill.system === trail.id) && !(trail.kind === 'from' && skill.collection === trail.id)) {
+    const home = grouping === 'use' ? skill.system : skill.collection;                 // 찾기나 주소로 바로 왔으면 이 스킬이 든 묶음이 윗단계다
+    trail = inGroup(grouping, home).length > 1 ? { kind: grouping, id: home } : { kind: 'all', id: '' };
+  }
   document.body.dataset.level = skill ? 'skill' : kind === 'all' ? 'home' : 'group';
   const list = document.body.dataset.view === 'list';
   if (skill) openPanel(skill, part, opt); else closePanel();
   drawCrumbs(at); markIndex(at);
-  document.title = [skill ? skill.ko : at.group?.name ?? (kind === 'every' ? '모든 스킬' : ''), '스킬컬렉션'].filter(Boolean).join(', ');
+  document.title = [skill ? nameOf(skill) : at.group?.name ?? (kind === 'every' ? '모든 스킬' : ''), '스킬컬렉션'].filter(Boolean).join(', ');
   setInsets();
   const key = skill ? `s:${id}` : at.group ? `g:${kind}:${id}` : kind === 'every' ? 'every' : '';
   const holders = skill ? [`g:use:${skill.system}`, `g:from:${skill.collection}`, 'every'] : [];
@@ -183,18 +193,24 @@ function setInsets() {
 
 // ---------------------------------------------------------------- 단계마다 놓는 키
 
-const spoken = (s) => `${s.ko}. ${s.one}${s.installed ? '' : ' 설치 전.'}`;
-const skillKey = (s, kind) => ({ id: `s:${s.id}`, kind, skill: s.id, label: s.ko, note: s.installed ? s.one : `설치 전. ${s.one}`, use: useOf(s), low: !s.installed, say: spoken(s), press: () => go('skill', s.id, { from: `s:${s.id}`, focus: true }) });
+const spoken = (s) => `${nameOf(s)}. ${about(s)}${s.installed ? '' : ' 설치 전.'}`;
+const skillKey = (s, kind) => ({ id: `s:${s.id}`, kind, skill: s.id, label: nameOf(s), sub: koOf(s), note: s.installed ? s.one : `설치 전. ${s.one}`, use: useOf(s), low: !s.installed, say: spoken(s), press: () => go('skill', s.id, { from: `s:${s.id}`, focus: true }) });
+
+/** 스킬이 하나뿐인 묶음은 한 번 더 고를 것이 없으니 바로 그 스킬을 연다 */
+function openGroup(by, g, opt) {
+  const mine = inGroup(by, g.id);
+  if (mine.length === 1) go('skill', mine[0].id, { ...opt, focus: true }); else go(by, g.id, opt);
+}
 
 function groupKey(by, g) {
   const mine = inGroup(by, g.id), have = mine.filter((s) => s.installed);
   return { id: `g:${by}:${g.id}`, kind: 'group', group: g, label: g.name, note: g.desc, count: `${mine.length}개`, total: mine.length, skills: mine.map((s) => s.id),
-    names: (have.length ? have : mine).map((s) => s.ko), say: `${g.name}. ${g.desc}. ${countText(mine)}`, press: () => go(by, g.id, { from: `g:${by}:${g.id}` }) };
+    names: (have.length ? have : mine).map(nameOf), say: `${g.name}. ${g.desc}. ${countText(mine)}`, press: () => openGroup(by, g, { from: `g:${by}:${g.id}` }) };
 }
 
 /** 지금 판을 그리는 함수를 만든다. 창 크기가 바뀌면 keyboard.js 가 같은 함수를 새 크기로 다시 부른다. */
 function boardMaker({ kind, id, group, skill, part }) {
-  if (skill) return (room) => ({ ...skillBoard({ hero: heroKey(skill), parts: partKeys(skill, part), extras: extraKeys(skill, part) }, room), title: `${skill.ko} 조작판`, color: groupColors(LOOKS[look], useOf(skill)).well });
+  if (skill) return (room) => ({ ...skillBoard({ hero: heroKey(skill), parts: partKeys(skill, part), extras: extraKeys(skill, part) }, room), title: `${nameOf(skill)} 조작판`, color: groupColors(LOOKS[look], useOf(skill)).well });
   if (group) {
     const mine = inGroup(kind, id).map((s) => skillKey(s, 'skill'));
     return (room) => ({ ...groupBoard({ have: mine.filter((k) => !k.low), rest: mine.filter((k) => k.low) }, room), title: `${group.name}에 든 스킬`, color: groupColors(LOOKS[look], group).well });
@@ -203,7 +219,7 @@ function boardMaker({ kind, id, group, skill, part }) {
     const groups = groupsOf(grouping).map((g) => ({ name: g.name, items: inGroup(grouping, g.id).map((s) => skillKey(s, 'mini')) })).filter((g) => g.items.length);
     return (room) => ({ ...everyBoard(groups, room), title: '모든 스킬' });
   }
-  const groups = groupsOf(grouping).map((g) => groupKey(grouping, g)).sort((a, b) => b.total - a.total), mine = pins.map(byId).filter(Boolean).map((s) => skillKey(s, 'mini'));
+  const groups = groupsOf(grouping).map((g) => groupKey(grouping, g)), mine = pins.map(byId).filter(Boolean).map((s) => skillKey(s, 'mini'));
   const total = { id: 'every', kind: 'space', label: '모든 스킬 한눈에 보기', count: `${data.skills.length}개`, say: `모든 스킬 한눈에 보기. ${data.skills.length}개`, press: () => go('every', '', { from: 'every' }) };
   return (room) => ({ ...homeBoard({ groups, mine, total }, room), title: '스킬 묶음' });
 }
@@ -214,14 +230,14 @@ const firstWords = (s) => (s.installed ? `/${s.call}` : s.install);
 
 function heroKey(s) {
   const text = firstWords(s);
-  return { ...skillKey(s, 'hero'), note: s.one, low: false, still: !text, hint: text && (s.installed ? `누르면 ${text} 복사` : '누르면 설치 명령 복사'),
-    say: s.installed ? `${s.ko}. 누르면 ${text} 를 복사해요` : `${s.ko}. 누르면 설치 명령을 복사해요`, press: () => copyText(text, s.installed ? 'Claude' : '터미널') };
+  return { ...skillKey(s, 'hero'), note: s.one, low: false, still: !text, hint: text && (s.installed ? `누르면 ${text} 복사` : '누르면 설치 명령 복사'), hintShort: '누르면 부르는 이름 복사',
+    say: s.installed ? `${nameOf(s)}. 누르면 ${text} 를 복사해요` : `${nameOf(s)}. 누르면 설치 명령을 복사해요`, press: () => copyText(text, s.installed ? 'Claude' : '터미널') };
 }
 const partKeys = (s, part) => partsOf(s).map((p) => ({ id: `p:${p}`, kind: 'part', label: PARTS[p], on: p === part,
   note: p === 'how' ? `${s.steps.length}단계` : p === 'next' ? `${s.next.length}개` : p === 'use' ? (s.installed ? (s.typed ? '직접 입력' : '말로 켜기') : '설치 전') : s.size ? '출처와 원문' : '출처', press: () => go('skill', s.id, { part: p, swap: true }) }));
 function extraKeys(s, part) {
   if (part === 'how') return s.steps.map(([t], i) => ({ id: `t:${i}`, kind: 'step', num: i + 1, label: t, say: `${i + 1}단계. ${t}`, press: () => step(i, true) }));
-  if (part === 'next') return s.next.map((id) => skillKey(byId(id), 'next'));
+  if (part === 'next') return s.next.map((id) => ({ ...skillKey(byId(id), 'next'), note: koOf(byId(id)) || byId(id).one }));
   const act = (id, label, note, press) => ({ id: `a:${id}`, kind: 'act', label, note, say: `${label}. ${note}`, press });
   if (part === 'info') {
     const home = collectionOf(s.collection), open = (url) => window.open(url, '_blank', 'noopener');
@@ -238,21 +254,21 @@ function onKey(key) { opener = null; key.press(); }
 function onTip(key, button) {
   const tip = $('#tip');
   if (!key || key.kind !== 'mini') { tip.hidden = true; return; }
-  tip.replaceChildren(h('b', {}, key.label), h('span', {}, key.note)); tip.hidden = false;
+  tip.replaceChildren(h('b', {}, key.label), key.sub && h('strong', {}, key.sub), h('span', {}, key.note)); tip.hidden = false;
   const r = button.getBoundingClientRect(), w = tip.offsetWidth, t = tip.offsetHeight;
   tip.style.transform = `translate(${Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2))}px, ${r.top - t - 10 < 60 ? r.bottom + 10 : r.top - t - 10}px)`;
 }
 
 // ---------------------------------------------------------------- 지금 위치, 옆 묶음, 목록
 
-/** 처음 > 디자인과 화면 > 스킬. 지금 어디인지 늘 보이고, 누르면 그 단계로 돌아간다 */
+/** 처음 > Superpowers > brainstorming. 지금 어디인지 늘 보이고, 누르면 그 단계로 돌아간다 */
 function drawCrumbs({ kind, id, group, skill }) {
   const nav = $('#crumbs'), list = document.body.dataset.view === 'list', up = trail.kind === 'every' ? '모든 스킬' : groupsOf(trail.kind === 'from' ? 'from' : 'use').find((g) => g.id === trail.id)?.name;
   nav.hidden = kind === 'all';
   if (nav.hidden) return;
   const items = [h('button', { type: 'button', onclick: () => go('all', '', { focusKey: true }) }, '처음'),
     skill && up && !list && h('button', { type: 'button', onclick: () => go(trail.kind, trail.id, { focusKey: true }) }, up),
-    h('span', { 'aria-current': 'page' }, skill ? skill.ko : group ? group.name : '모든 스킬')].filter(Boolean);
+    h('span', { 'aria-current': 'page' }, skill ? nameOf(skill) : group ? group.name : '모든 스킬')].filter(Boolean);
   nav.replaceChildren(h('button', { type: 'button', class: 'up t-press', 'aria-label': '한 단계 뒤로', onclick: back }, icon(ICONS.back), h('span', {}, '뒤로')), h('ol', {}, items.map((x) => h('li', {}, x))));
 }
 
@@ -260,7 +276,7 @@ function drawCrumbs({ kind, id, group, skill }) {
 function drawIndex() {
   const have = data.skills.filter((s) => s.installed).length, rest = data.skills.length - have;
   swapText($('#count'), `설치한 스킬 ${have}개` + (rest ? `, 더 설치할 수 있는 스킬 ${rest}개` : ''));
-  const jump = (g) => (document.body.dataset.view === 'list' ? document.querySelector(`[data-section="${g.id}"]`)?.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }) : go(grouping, g.id));
+  const jump = (g) => (document.body.dataset.view === 'list' ? document.querySelector(`[data-section="${g.id}"]`)?.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }) : openGroup(grouping, g));
   $('#index').replaceChildren(...groupsOf(grouping).map((g) => h('button', { type: 'button', class: 't-press', 'data-group-id': g.id, onclick: () => jump(g) }, dot(dotColor(g)), h('span', {}, g.name), h('em', {}, String(inGroup(grouping, g.id).length)))),
     h('button', { type: 'button', class: 't-press all', 'data-group-id': '', onclick: () => go('every') }, h('span', {}, '모든 스킬'), h('em', {}, String(data.skills.length))));
 }
@@ -270,19 +286,20 @@ function markIndex({ kind, id, skill }) {
   for (const b of document.querySelectorAll('[data-group-id]')) {
     const on = kind === 'every' ? b.dataset.groupId === '' : !skill && kind !== 'all' && b.dataset.groupId === id;
     mark(b, on);
-    if (on && !wide.matches) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
+    if (on) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
   }
   for (const b of document.querySelectorAll('[data-skill]')) mark(b, b.dataset.skill === skill?.id);
 }
 
-/** 쓰임새별, 모음집별. 키보드와 목록이 같은 기준을 쓴다 */
+/** 모음집별, 기능별. 키보드와 목록이 같은 기준을 쓴다 */
 function setGrouping(by, redraw = true) {
   const changed = grouping !== by;
-  grouping = by; keep.set('group', by);
+  grouping = by;
+  if (redraw) keep.set('by', by);
   for (const b of document.querySelectorAll('[data-group]')) b.setAttribute('aria-pressed', String(b.dataset.group === by));
   if (changed) { drawIndex(); drawList(redraw); }
   if (!changed || !redraw) return;
-  if (here().group) go('all'); else apply();             // 쓰임새 안에 있다가 모음집으로 바꾸면 첫 판부터 다시 고른다
+  if (here().group) go('all'); else apply();             // 묶음 안에 있다가 기준을 바꾸면 첫 판부터 다시 고른다
 }
 
 function drawList(animate = false) {
@@ -291,7 +308,7 @@ function drawList(animate = false) {
     h('h2', {}, g.name), h('p', {}, g.desc, g.url && repoLink(g)),
     h('ul', {}, inGroup(grouping, g.id).map((s) => h('li', {},
       h('button', { type: 'button', class: !s.installed && 'is-off', 'data-skill': s.id, onclick: (e) => pick(s.id, e.currentTarget) },
-        h('strong', {}, s.ko, off(s)), h('code', {}, s.name), h('span', {}, s.one), h('small', {}, byUse ? collectionOf(s.collection).name : h('span', {}, dot(dotColor(useOf(s))), useOf(s).name))))))));
+        h('strong', {}, nameOf(s), off(s)), h('code', {}, koOf(s)), h('span', {}, s.one), h('small', {}, byUse ? collectionOf(s.collection).name : h('span', {}, dot(dotColor(useOf(s))), useOf(s).name))))))));
   $('#list-body').replaceChildren(...sections);
   if (animate) { $('#list').scrollTop = 0; reveal($('#list-body'), sections); }
 }
@@ -344,10 +361,10 @@ function drawPart(s, part) {
     steps = s.steps.map(([t, d], i) => h('li', {}, h('button', { type: 'button', onclick: () => step(i, true) }, h('b', {}, String(i + 1)), h('span', {}, h('strong', {}, t), d && h('span', {}, d)))));
     return [h('section', { class: 'how' }, h('div', { class: 'how-top' }, h('h3', {}, s.curated ? '이런 순서로 일해요' : '지침서의 순서'), playBtn), h('ol', {}, steps))];
   }
-  if (part === 'next') return [h('section', {}, h('h3', {}, '이어서 쓰면 좋은 스킬'), h('ul', { class: 'next' }, s.next.map((id) => { const n = byId(id); return h('li', {}, h('button', { type: 'button', class: !n.installed && 'is-off', onclick: (e) => pick(id, e.currentTarget) }, dot(dotColor(useOf(n))), h('strong', {}, n.ko, off(n)), h('span', {}, n.one))); })))];
+  if (part === 'next') return [h('section', {}, h('h3', {}, '이어서 쓰면 좋은 스킬'), h('ul', { class: 'next' }, s.next.map((id) => { const n = byId(id); return h('li', {}, h('button', { type: 'button', class: !n.installed && 'is-off', onclick: (e) => pick(id, e.currentTarget) }, dot(dotColor(useOf(n))), h('strong', {}, nameOf(n), off(n)), h('span', {}, about(n)))); })))];
   if (part === 'info') {
     const facts = [
-      ['쓰임새', h('span', { class: 'use' }, dot(dotColor(useOf(s))), useOf(s).name)],
+      ['기능', h('span', { class: 'use' }, dot(dotColor(useOf(s))), useOf(s).name)],
       ['모음집', home.name],
       ['출처', SOURCES[s.source] + (s.source === 'plugin' ? ` (${s.plugin})` : s.source === 'project' ? ` (${s.project})` : '')],
       ['저장소', home.url ? repoLink(home) : s.source === 'app' || s.source === 'builtin' ? 'GitHub 기록 없음 (프로그램에 포함)' : 'GitHub 기록 없음'],
@@ -393,7 +410,7 @@ function openPanel(s, part, { focus = false } = {}) {
         h('button', { type: 'button', class: 'pin t-press', onclick: () => togglePin(s) }),
         h('button', { type: 'button', class: 'close t-press t-press--icon', 'aria-label': '설명 닫기', onclick: back }, icon(ICONS.close))),
       h('div', { class: 'panel-body' },
-        h('h2', { tabindex: '-1' }, s.ko), h('p', { class: 'real' }, s.name), h('p', { class: 'one' }, s.one),
+        h('h2', { tabindex: '-1' }, nameOf(s)), koOf(s) && h('p', { class: 'real' }, koOf(s)), h('p', { class: 'one' }, s.one),
         !s.enabled && h('p', { class: 'note' }, '지금은 Claude 앱에서 꺼 둔 스킬이에요.'),
         !s.curated && h('p', { class: 'note' }, '아직 한국어 설명이 없어서 원문 설명을 그대로 보여 드려요. Claude에게 "ai_skill 설명집에 이 스킬을 추가해 줘"라고 하면 채울 수 있어요.'),
         h('div', { class: 'parts', role: 'group', 'aria-label': '볼 내용' }, tabs()),
@@ -469,12 +486,12 @@ function drawGuide() {
     h('p', { class: 'quiet' }, '같은 GitHub 저장소에서 온 스킬끼리 한 모음집으로 묶었어요. Claude 앱과 Claude Code에 든 스킬은 저장소 기록이 없어서 따로 묶었어요.'),
     links(data.collections, 'collection', (g) => { setView('keys'); go('from', g.id); }),
     h('h3', {}, '무엇에 쓰나요'),
-    h('p', { class: 'quiet' }, '키의 색이 쓰임새예요. 누르면 그 묶음이 열려요.'),
+    h('p', { class: 'quiet' }, '스킬 키의 색이 기능이에요. 위쪽에서 ‘기능별’을 누르면 이렇게 묶여요.'),
     links(data.systems, 'system', (g) => { setView('keys'); go('use', g.id); }),
     h('h3', {}, '어떻게 켜나요'),
     rows([
       ['말로 부탁하기', all.length - typed.length, '평소처럼 말하면 Claude가 맞는 스킬을 알아서 켜요. 꼭 집어 쓰고 싶으면 /와 스킬 이름을 입력해요.'],
-      ...(typed.length ? [['직접 입력하기', typed.length, `${typed.map((s) => s.ko).join(', ')}. 이 스킬은 /로 직접 입력해야만 켜져요.`]] : []),
+      ...(typed.length ? [['직접 입력하기', typed.length, `${typed.map(nameOf).join(', ')}. 이 스킬은 /로 직접 입력해야만 켜져요.`]] : []),
     ]),
     h('h3', {}, '스킬마다 무엇이 다른가요'),
     rows([
@@ -494,7 +511,7 @@ const squash = (t) => t.toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
 function byName(text) {
   const q = squash(text);
   if (q.length < 2) return [];
-  return data.skills.map((s) => ({ s, at: Math.min(...[s.ko, s.name, s.call].map((n) => squash(n).indexOf(q)).map((i) => (i < 0 ? 99 : i))) }))
+  return data.skills.map((s) => ({ s, at: Math.min(...[s.name, s.call, s.ko].map((n) => squash(n).indexOf(q)).map((i) => (i < 0 ? 99 : i))) }))
     .filter((x) => x.at < 99).sort((a, b) => a.at - b.at || b.s.installed - a.s.installed).slice(0, 4).map((x) => ({ id: x.s.id }));
 }
 
@@ -534,7 +551,7 @@ async function ask(text, fire) {
     results.length ? h('ul', {}, results.map((r) => {
       const s = byId(r.id);
       return h('li', {}, h('button', { type: 'button', 'data-skill': s.id, onclick: (e) => { opener = e.currentTarget; go('skill', s.id, { from: `s:${s.id}`, focus: true }); } },
-        dot(dotColor(useOf(s))), h('strong', {}, s.ko, off(s)), h('span', {}, s.one)));
+        dot(dotColor(useOf(s))), h('strong', {}, nameOf(s), off(s)), h('span', {}, about(s))));
     })) : '');
   if (fire && results.length && !weak && wide.matches) { opener = $('#ask-input'); go('skill', results[0].id, { from: `s:${results[0].id}` }); }
   else setInsets();
@@ -549,11 +566,15 @@ async function load(first) {
   const known = new Set(data.skills.filter((s) => s.installed).map((s) => s.id));
   const added = fresh.skills.filter((s) => s.installed && !known.has(s.id));
   data = fresh;
+  const seen = new Set(); twins = new Set();
+  for (const s of data.skills) { if (seen.has(s.name)) twins.add(s.name); seen.add(s.name); }
+  const size = (key) => (a, b) => data.skills.filter((s) => s[key] === b.id).length - data.skills.filter((s) => s[key] === a.id).length;
+  data.collections.sort(size('collection')); data.systems.sort(size('system'));      // 첫 판, 옆 줄, 목록이 모두 스킬이 많은 묶음부터
   drawIndex(); drawList();
   const open = current?.id; current = null;             // 열려 있던 설명도 새 내용으로 다시 만든다
   apply();
   if (open && !current) toast('보고 있던 스킬이 없어졌어요.');
-  if (!first) toast(added.length ? `새 스킬을 찾았어요: ${added.map((s) => s.ko).join(', ')}` : '바뀐 스킬 정보를 반영했어요.');
+  if (!first) toast(added.length ? `새 스킬을 찾았어요: ${added.map(nameOf).join(', ')}` : '바뀐 스킬 정보를 반영했어요.');
 }
 
 function wire() {
