@@ -58,6 +58,9 @@ class ScanTest(unittest.TestCase):
         d = write_skill(self.home / ".claude/skills", "mine", "name: mine\ndescription: Edit PDF documents")
         (d / "tool.py").write_text("x")
         (d / "ref.md").write_text("x")
+        for skipped in ("node_modules/lib", "assets/__pycache__"):                    # 받아 온 꾸러미와 임시 파일은 세지 않는다
+            (d / skipped).mkdir(parents=True)
+            (d / skipped / "x.js").write_text("x")
         s = self.by_call()["mine"]
         self.assertEqual((s["source"], s["files"], s["scripts"]), ("personal", 3, 1))
         self.assertGreater(s["size"], 0)
@@ -141,6 +144,15 @@ class ScanTest(unittest.TestCase):
         self.assertEqual((got["b"]["collection"], got["b"]["size"], got["b"]["path"]), ("me/kit", 900, None))
         self.assertIn("me/kit", got["b"]["install"])
         self.assertTrue(got["b"]["install"].endswith("-s b"))
+
+    def test_a_repo_written_in_the_catalog_is_listed_before_anything_is_installed(self):
+        self.catalog["collections"] = {"you/kit": {"name": "You", "desc": "d", "color": "#123456"}, "not/checked": {"name": "N", "desc": "", "color": "#000000"}}
+        self.catalog["skills"]["y"] = {**self.catalog["skills"]["loop"], "typed": True}
+        out = self.scan({"you/kit": self.record("y", "z"), "no/one": self.record("w")})
+        got = {s["name"]: s for s in out["skills"] if s["repo"]}
+        self.assertEqual({n: (s["installed"], s["typed"], s["curated"]) for n, s in got.items()}, {"y": (False, True, True), "z": (False, False, False)})
+        self.assertTrue(got["y"]["install"].endswith("you/kit -g -a claude-code -s y"))
+        self.assertEqual([c["name"] for c in out["collections"] if c["repo"]], ["You"])
 
     def test_installing_a_listed_skill_flips_its_state(self):
         self.install("a", "me/kit")

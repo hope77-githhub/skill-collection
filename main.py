@@ -11,7 +11,7 @@ import urllib.request
 import webbrowser
 
 from server import repos
-from server.app import APP_NAME, REPOS, load, make_server
+from server.app import APP_NAME, CATALOG, REPOS, load, make_server
 from server.scan import load_json
 
 PORT = 8530
@@ -27,7 +27,7 @@ def already_running(port: int) -> bool:
 
 def check_repos() -> int:
     print("설치한 스킬이 온 GitHub 저장소를 확인하고 있어요.")
-    found = repos.check(repos.installed_repos(load()["skills"]), load_json(REPOS))
+    found = repos.check(repos.wanted_repos(load()["skills"], load_json(CATALOG).get("collections", {})), load_json(REPOS))
     REPOS.write_text(json.dumps(found, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     for s in load()["skills"]:
         if not s["installed"]:

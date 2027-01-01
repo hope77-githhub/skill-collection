@@ -14,7 +14,7 @@ const RHO = 1.25;                                     // 카메라가 옮겨 갈
 const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 /** 모음집에 붙는 개수. 저장소에 설치하지 않은 스킬이 남아 있으면 함께 알려 준다. */
-export const countText = (skills) => { const have = skills.filter((s) => s.installed).length; return have === skills.length ? `${have}개` : `${skills.length}개 중 ${have}개 설치`; };
+export const countText = (skills) => { const have = skills.filter((s) => s.installed).length; return have === skills.length ? `${have}개` : have ? `${skills.length}개 중 ${have}개 설치` : `${skills.length}개 모두 설치 전`; };
 const flat = (color, opt = {}) => new THREE.MeshBasicMaterial({ color, toneMapped: false, ...opt });
 
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -134,6 +134,7 @@ export class Universe {
       const w = R * .84 * Math.hypot(Math.cos(node), Math.sin(node) * Math.cos(LEAN)), h = R * .84 * Math.hypot(Math.sin(node), Math.cos(node) * Math.cos(LEAN));
       return { ...c, skills, seed, R, node, w: Math.max(w, 300) + 20, h: h + 95 };
     }).sort((a, b) => b.skills.length - a.skills.length || a.seed - b.seed);
+    this.labelHost.classList.toggle('crowded', all.length > 12);      // 은하가 많으면 이름표에서 개수를 빼서 서로 겹치지 않게 한다
     const { clientWidth: W, clientHeight: H } = this.host, { inset } = this;
     const layout = pack(all, Math.max(200, W - inset.left - inset.right) / Math.max(200, H - inset.top - inset.bottom));
 

@@ -1,6 +1,6 @@
 {
  "Jakubantalik/transitions.dev": {
-  "checked": "2026-12-23",
+  "checked": "2027-01-01",
   "skills": {
    "refine-live": {
     "path": "refine/.agents/skills/refine-live",
@@ -48,32 +48,206 @@
    }
   }
  },
+ "Leonxlnx/taste-skill": {
+  "checked": "2027-01-01",
+  "skills": {
+   "design-taste-frontend": {
+    "path": "skills/taste-skill",
+    "description": "Design, build or critique distinctive websites, landing pages, product pages, portfolios and working web dashboards. Use for new frontend work, redesigns or generic AI-looking UI. Includes brief-specific art direction, plain language and a local responsive browser check.",
+    "size": 5875,
+    "files": 3531,
+    "scripts": 515
+   },
+   "taste-copywriting": {
+    "path": "skills/taste-copywriting",
+    "description": "Write or edit website and interface copy in ordinary language. Use for landing pages, portfolios, product descriptions, navigation, buttons, forms, errors and dashboards. Keep facts precise and match the reader's language. Works independently of the design skill.",
+    "size": 2312,
+    "files": 1,
+    "scripts": 0
+   }
+  }
+ },
  "cathrynlavery/diagram-design": {
-  "checked": "2026-12-23",
+  "checked": "2027-01-01",
   "skills": {
    "diagram-design": {
     "path": "skills/diagram-design",
-    "description": "Create branded architecture, architecture delta, IT current-state, flowchart, sequence, state machine, ER/data model, steps, timeline, git graph, swimlane, quadrant, radar/spider, polar chart (radial lollipop), loop/flywheel, nested, tree, org chart, layer stack, exploded axonometric, axonometric plan, Venn, pyramid/funnel, treemap and marimekko, unit grid, heatmap, bar and dumbbell, waterfall, line (slopegraph, ridgeline, streamgraph, bump), Gantt and scatter charts (bubble, beeswarm, box plot), high-level, process, medallion, data flow, DP integration, DP security matrix, Sankey, fishbone, Wardley map, kanban, user journey, service blueprint, deployment, dependency graph (arc diagram), UML class, story map, database schema, SBGN, requirement traceability, event modeling, schedule network, packet structure, or procedure chart diagrams as HTML/SVG/PNG, with interactive maps, .drawio/Mermaid/.excalidraw/PlantUML import, plus lifecycle phase maps, block decomposition trees, and onboarding.",
-    "size": 24629,
-    "files": 349,
+    "description": "Create branded architecture, architecture delta, IT current-state, flowchart, sequence, state machine, ER/data model, steps, timeline, git graph, swimlane, quadrant, radar/spider, polar chart (radial lollipop), loop/flywheel, nested, tree, org chart, layer stack, exploded axonometric, axonometric plan, Venn, pyramid/funnel, treemap and marimekko, unit grid (punch card), heatmap, bar and dumbbell, waterfall, line (slopegraph, ridgeline, streamgraph, bump), Gantt and scatter charts (bubble, beeswarm, box plot), high-level, process, medallion, data flow, DP integration, DP security matrix, Sankey, fishbone, Wardley map, kanban, user journey, service blueprint, deployment, dependency graph (arc diagram), UML class, story map, database schema, SBGN, requirement traceability, event modeling, schedule network, packet structure, or procedure chart diagrams as HTML/SVG/PNG, with interactive maps, .drawio/Mermaid/.excalidraw/PlantUML import, plus lifecycle phase maps, block decomposition trees, and onboarding.",
+    "size": 24868,
+    "files": 355,
     "scripts": 12
+   },
+   "security-report-validation": {
+    "path": ".agents/skills/security-report-validation",
+    "description": "Validate a suspected Diagram Design security finding before reporting or patching it.",
+    "size": 1524,
+    "files": 1,
+    "scripts": 0
+   }
+  }
+ },
+ "emilkowalski/skills": {
+  "checked": "2027-01-01",
+  "skills": {
+   "animate-expo": {
+    "path": "skills/animate-expo",
+    "description": "Build animations in React Native and Expo, making the decisions in the order that determines whether they feel right — should it animate, which thread it runs on, which properties, spring or timing, how the gesture hands off, how it degrades. Writes the implementation with Reanimated, Gesture Handler, Expo Router and expo-haptics. Use when animating anything in an Expo app, adding gestures, sheets, screen transitions, press feedback or haptics, or fixing motion that stutters on device. For web animation use `emil-design-eng`.",
+    "size": 17983,
+    "files": 2,
+    "scripts": 0
+   },
+   "animation-vocabulary": {
+    "path": "skills/animation-vocabulary",
+    "description": "Reverse-lookup glossary that turns a vague description of a web animation or motion effect into its exact term (\"the bouncy thing when a popover opens\" → Pop in; \"the iOS rubber-band scroll\" → Rubber-banding). Use when the user asks \"what's it called when…\", or describes a motion effect without knowing its name and wants the right word to prompt an AI or designer with. For naming an effect, not designing or building one.",
+    "size": 13599,
+    "files": 1,
+    "scripts": 0
+   },
+   "apple-design": {
+    "path": "skills/apple-design",
+    "description": "Apple's approach to interface design and fluid, physical motion, translated for the web. Use when building or reviewing gesture-driven UI, spring animations, drag/swipe/sheet interactions, momentum and interruptible transitions, translucent materials and depth, typography (optical sizing, tracking, leading), reduced-motion, or the design foundations (feedback, spatial consistency, restraint) behind Apple-style interfaces.",
+    "size": 23299,
+    "files": 1,
+    "scripts": 0
+   },
+   "ask-emil": {
+    "path": "skills/ask-emil",
+    "description": "Ask which skill or flow fits your situation. A router over the skills in this repo.",
+    "size": 6025,
+    "files": 1,
+    "scripts": 0
+   },
+   "ask-sonner": {
+    "path": "skills/ask-sonner",
+    "description": "Guide to Sonner, the React toast library — install and wire up the Toaster, pick the right toast() call, promise and loading toasts, updating, dismissing and persisting toasts, styling, theming and icons, positioning and multiple toasters. Use when working with Sonner or troubleshooting it — toasts that don't appear, appear twice, lose their styles, ignore Tailwind classes, sit behind a modal, or don't follow dark mode.",
+    "size": 7295,
+    "files": 2,
+    "scripts": 0
+   },
+   "break-ui": {
+    "path": "skills/break-ui",
+    "description": "Try to break a piece of UI by feeding it worst-case data — long names, unbreakable emails, one-letter names, missing fields, huge counts, zero items, long labels, non-Latin text, emoji, extreme numbers — then render it behind a \"Demo data / Worst case\" toggle and report everything that broke, with the fix for each. Use when the user asks to stress-test, break, or find edge cases in a component or screen, or to \"try the worst case\". For visual design critique use emil-design-eng; for motion use improve-animations.",
+    "size": 14655,
+    "files": 2,
+    "scripts": 0
+   },
+   "choreograph": {
+    "path": "skills/choreograph",
+    "description": "Coordinate several elements that animate together — decide what moves, in what order, how much they overlap, and what stays still — so a group reads as one intentional motion instead of a pile of separate animations. Use when building or fixing a staggered list, a hero entrance, a view swap inside a container, a multi-step flow, an element leaving while its siblings close the gap, a morph between rich states, or any interaction with several moving parts (icon + background + lines, panel + content, items flying into a target). Triggers on — stagger, sequence, choreography, \"one after another\", crossfade, AnimatePresence mode, hero entrance, multi-step, useAnimate, \"feels mechanical\", \"too much going on\", \"feels slow to open\".",
+    "size": 15638,
+    "files": 2,
+    "scripts": 0
+   },
+   "emil-design-eng": {
+    "path": "skills/emil-design-eng",
+    "description": "Build and polish UI motion and the invisible details that make an interface feel great. Decides whether something should animate, then picks the tool, properties, easing, duration, and exit, and writes it. Use when adding or changing an animation, transition, hover or press state, when polishing a popover, dropdown, tooltip, modal, toast, button, or card, or when asked what would make a component or page feel better. For React Native use animate-expo.",
+    "size": 14221,
+    "files": 3,
+    "scripts": 0
+   },
+   "fix-layout-shift": {
+    "path": "skills/fix-layout-shift",
+    "description": "Fix interfaces that move when they shouldn't, in one component or across a whole app — content that jumps when fonts, images, or data arrive, buttons that move right before you click them, text that jitters when a number updates, a label change that pushes its neighbors. Use for any layout shift, CLS, or jumpy content, even in a small snippet, and for flicker on load. For a whole app, it loads every page on a slow connection at mobile and desktop widths, records each shift with the elements that moved, fixes the cause instead of the symptom, and records a before/after video. For motion that feels wrong or drops frames use improve-animations.",
+    "size": 15092,
+    "files": 2,
+    "scripts": 0
+   },
+   "gestures": {
+    "path": "skills/gestures",
+    "description": "Build drag, swipe, and sheet interactions that track the finger 1:1 and stay interruptible. Use when building or fixing anything the user drags, swipes, flings, holds, or dismisses with a gesture — drawers, sheets, swipe-to-dismiss toasts and cards, drag-to-reorder, pull-to-refresh, hold-to-confirm — or when a gesture feels laggy, disconnected from the finger, jumps on release, or can't be caught mid-animation. Triggers on — gesture, drag, swipe, fling, sheet, snap points, Base UI Drawer, Vaul, Motion drag props, rubber-band, pull to refresh, hold to delete, touch-action, \"doesn't follow my finger\", \"jumps when I let go\", \"can't grab it mid-animation\".",
+    "size": 11862,
+    "files": 1,
+    "scripts": 0
+   },
+   "improve-animations": {
+    "path": "skills/improve-animations",
+    "description": "Review, audit, and fix motion that already exists, in a diff, a component, or a whole app. Use when asked to review or improve animations, when one is janky, choppy, or drops frames, when asked why it's slow or whether `will-change` helps, when motion jumps, restarts, or ignores clicks if interrupted, when there's too much animation, or to find what should animate and doesn't. For building one new animation use emil-design-eng.",
+    "size": 4653,
+    "files": 9,
+    "scripts": 0
+   },
+   "learn-taste": {
+    "path": "skills/learn-taste",
+    "description": "Turn a session's design corrections into rules, with their why, in DESIGN.md, a project skill, or a lint check.",
+    "size": 9215,
+    "files": 1,
+    "scripts": 0
+   },
+   "mobile-native": {
+    "path": "skills/mobile-native",
+    "description": "Make a web app feel native on a phone — the small CSS and meta-tag fixes that separate \"a website in a browser\" from something that feels installed. Covers sticky hover states, tap highlight flashes, the 100vh bug, inputs that zoom the page, laggy taps, pull-to-refresh hijacking scroll, content under the notch, long-press selecting button text, carousels that scroll the wrong way, mismatched status bars, and the rule that you test on real hardware. Use when a web app is being built for or reviewed on mobile, when something \"works in Chrome but feels wrong on my phone\", when building a PWA, a bottom sheet, a carousel, a full-screen layout, or any touch interaction. For motion itself use emil-design-eng; for React Native use animate-expo.",
+    "size": 17653,
+    "files": 1,
+    "scripts": 0
+   },
+   "pick-ui-library": {
+    "path": "skills/pick-ui-library",
+    "description": "Pick the library for a frontend task from a curated list — primitives, toasts, drawers, command menus, OTP, numbers, charts, virtualization, drag and drop, state, styling.",
+    "size": 4760,
+    "files": 1,
+    "scripts": 0
+   },
+   "prototype": {
+    "path": "skills/prototype",
+    "description": "Build multiple genuinely different versions of a UI piece you describe, rendered behind a visual picker so you can flip through them live and promote the one that feels right.",
+    "size": 8080,
+    "files": 2,
+    "scripts": 0
+   },
+   "ui-research": {
+    "path": "skills/ui-research",
+    "description": "Research a UI question before building — open the products, open-source components, and docs that solve it best, measure what they do (states, keyboard, motion, copy), and turn it into one recommendation with exact values for this project. Can deliver the result as a handoff prompt for another agent. Use when the user asks to research a component, pattern, flow, or interaction, asks \"how do the best apps do this?\", wants references, prior art, or inspiration before designing, or asks for UI research to hand off. Not for research unrelated to interfaces. For building several versions to compare use prototype; for naming an effect use animation-vocabulary.",
+    "size": 9032,
+    "files": 1,
+    "scripts": 0
+   },
+   "write-swift": {
+    "path": "skills/write-swift",
+    "description": "How to write modern Swift well — modeling with value types, Swift 6 data-race safety and approachable concurrency (@concurrent, main-actor-by-default, actors, task groups), protocols and generics (some vs any), API design, performance and ARC, Swift Testing, macros, and the modern language features agents don't know about yet. Use when writing, reviewing, or migrating Swift, or when a concurrency error, a hang, a data race, a retain cycle, or a performance problem needs fixing.",
+    "size": 42511,
+    "files": 1,
+    "scripts": 0
+   }
+  }
+ },
+ "heydamir/unslop": {
+  "checked": "2027-01-01",
+  "skills": {
+   "unslop": {
+    "path": "skills/unslop",
+    "description": "Turns vibecoded, AI-looking UI into a designed interface with its own character. Finds a direction from the product itself, then fixes spacing, color, icons, copy, type, layout, details, visuals and motion in that order, and can generate a real hero visual with an image tool when one is available. Use when the user asks to unslop, polish, clean up or redesign a screen so it stops looking AI-generated, or when a UI shows the usual tells like purple gradients, glows, gradient text, emoji labels, \"New ✨\" badges, glossy blobs, uppercase tracked labels, pulsing elements or uneven spacing. Works on React, Tailwind, HTML and CSS, for dashboards, apps and landing pages.",
+    "size": 33507,
+    "files": 18,
+    "scripts": 4
+   }
+  }
+ },
+ "jakubkrehel/make-interfaces-feel-better": {
+  "checked": "2027-01-01",
+  "skills": {
+   "make-interfaces-feel-better": {
+    "path": "skills/make-interfaces-feel-better",
+    "description": "Polish an existing interface or component when it feels off, jumps between states, looks uneven or responds awkwardly. Use for visual details, interaction feedback, typography, icons, surfaces and motion, or a quick or full UI polish review.",
+    "size": 4470,
+    "files": 10,
+    "scripts": 0
    }
   }
  },
  "kalil0321/reverse-api-engineer": {
-  "checked": "2026-12-23",
+  "checked": "2027-01-01",
   "skills": {
    "reverse-api-engineer": {
     "path": "skills/reverse-api-engineer",
     "description": "Reverse engineer a website's private HTTP API into a typed, runnable client (Python, TypeScript, Go and 7 more) with the reverse-api-engineer CLI. A browser performs the task while rae reads the site's real network traffic, then a model writes the client. Use when the user wants to call a site programmatically and it has no public API, or the public one lacks what the browser can do. Skip it when an official API or SDK already covers the task.",
-    "size": 7679,
+    "size": 9308,
     "files": 4,
     "scripts": 0
    }
   }
  },
  "nextlevelbuilder/ui-ux-pro-max-skill": {
-  "checked": "2026-12-23",
+  "checked": "2027-01-01",
   "skills": {
    "banner-design": {
     "path": ".claude/skills/banner-design",
@@ -93,8 +267,8 @@
     "path": ".claude/skills/design",
     "description": "Comprehensive design skill: brand identity, design tokens, UI styling, logo generation (55 styles, Gemini, Atlas Cloud, MuAPI, or MartLLM AI), corporate identity program (50 deliverables, CIP mockups), HTML presentations (Chart.js), banner design (22 styles, social/ads/web/print), icon design (15 styles, SVG, Gemini 3.1 Pro), social photos (HTML→screenshot, multi-platform). Actions: design logo, create CIP, generate mockups, build slides, design banner, generate icon, create social photos, social media images, brand identity, design system. Platforms: Facebook, Twitter, LinkedIn, YouTube, Instagram, Pinterest, TikTok, Threads, Google Ads.",
     "size": 15708,
-    "files": 42,
-    "scripts": 15
+    "files": 44,
+    "scripts": 17
    },
    "design-system": {
     "path": ".claude/skills/design-system",
@@ -113,21 +287,21 @@
    "ui-styling": {
     "path": ".claude/skills/ui-styling",
     "description": "Create beautiful, accessible user interfaces with shadcn/ui components (built on Radix UI + Tailwind), Tailwind CSS utility-first styling, and canvas-based visual designs. Use when building user interfaces, implementing design systems, creating responsive layouts, adding accessible components (dialogs, dropdowns, forms, tables), customizing themes and colors, implementing dark mode, generating visual designs and posters, or establishing consistent styling patterns across applications.",
-    "size": 10943,
-    "files": 98,
+    "size": 11195,
+    "files": 97,
     "scripts": 4
    },
    "ui-ux-pro-max": {
     "path": ".claude/skills/ui-ux-pro-max",
     "description": "UI/UX design intelligence for web, mobile, and desktop. This skill should be used when designing, building, reviewing, or fixing interfaces, including pages, components, design systems, accessibility, interaction, responsive layout, typography, color, charts, and stack-specific UI implementation. Searchable local data: 80 searchable styles (51 active), 194 product palettes and reasoning profiles, 74 font pairings, 141 UX guidelines, 105 icons, 20 GSAP presets, 25 chart types, and 23 stacks.",
     "size": 18675,
-    "files": 92,
-    "scripts": 36
+    "files": 93,
+    "scripts": 37
    }
   }
  },
  "obra/superpowers": {
-  "checked": "2026-12-23",
+  "checked": "2027-01-01",
   "skills": {
    "brainstorming": {
     "path": "skills/brainstorming",
@@ -233,6 +407,126 @@
     "size": 16720,
     "files": 10,
     "scripts": 1
+   }
+  }
+ },
+ "pbakaus/impeccable": {
+  "checked": "2027-01-01",
+  "skills": {
+   "impeccable": {
+    "path": ".agents/skills/impeccable",
+    "description": "Use when the user wants to design, redesign, shape, critique, audit, polish, simplify, harden, animate, or otherwise improve a frontend interface: websites, landing pages, dashboards, product UI, components, forms, settings, onboarding, empty states, and native iOS or Android screens. Handles UX review, hierarchy, layout, typography, color, motion, UX copy, accessibility, responsive behavior, edge cases, and capturing or documenting design systems (DESIGN.md, tokens). Also for making bland UI bolder, loud UI quieter, or ambitious visual effects. Not for backend-only or non-UI tasks.",
+    "size": 8352,
+    "files": 68,
+    "scripts": 5
+   }
+  }
+ },
+ "uizze/uizze": {
+  "checked": "2027-01-01",
+  "skills": {
+   "anti-ui-slop": {
+    "path": "skills/anti-ui-slop",
+    "description": "Stop coding agents from shipping generic UI. Use UIZZE's 800,000+ real web and iOS screens to build product-specific interfaces, define a design contract, cover required states, and run a hard finish gate. Use when designing, implementing, redesigning, critiquing, or pre-ship reviewing a web or iOS interface in Codex, Claude Code, Cursor, Copilot, or another coding agent. Trigger with \"anti-ui-slop\", \"stop UI slop\", \"ground this UI in real screens\", or \"run the UI finish gate\".",
+    "size": 10271,
+    "files": 28,
+    "scripts": 2
+   },
+   "image-to-ui": {
+    "path": "skills/image-to-ui",
+    "description": "Recreate an image, screenshot, or mockup as a 1:1 UI implementation. Match the reference rather than redesigning it, then render and compare the result to correct visible differences.",
+    "size": 3153,
+    "files": 2,
+    "scripts": 0
+   },
+   "ui-design": {
+    "path": "skills/ui-design",
+    "description": "Design, build, or improve web and mobile interfaces using real product examples from UIZZE’s 800,000+ web and iOS screens. Use for UI design, UX design, frontend or web design, mobile app UI, responsive layouts, design systems, redesigns, visual polish, interface critique, and requests like “make this UI better.”",
+    "size": 3615,
+    "files": 16,
+    "scripts": 0
+   },
+   "ui-radar": {
+    "path": "skills/ui-radar",
+    "description": "Find and compare real UI examples from UIZZE’s 800,000+ web and iOS screens. Use for UI inspiration, UI research, design references, comparable apps, user flows, layouts, navigation, components, interaction states, and product patterns before designing or redesigning an interface.",
+    "size": 4735,
+    "files": 2,
+    "scripts": 0
+   },
+   "uizze-ui": {
+    "path": "skills/uizze-ui",
+    "description": "The official Uizze skill for building and improving UI/UX. Work with your project's code and assets, and use uizze.com for real app examples, design systems, licensed fonts, icons and interaction resources.",
+    "size": 4727,
+    "files": 4,
+    "scripts": 0
+   }
+  }
+ },
+ "vercel-labs/agent-skills": {
+  "checked": "2027-01-01",
+  "skills": {
+   "deploy-to-vercel": {
+    "path": "skills/deploy-to-vercel",
+    "description": "Deploy applications and websites to Vercel. Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\".",
+    "size": 9687,
+    "files": 1,
+    "scripts": 0
+   },
+   "vercel-cli-with-tokens": {
+    "path": "skills/vercel-cli-with-tokens",
+    "description": "Deploy and manage projects on Vercel using token-based authentication. Use when working with Vercel CLI using access tokens rather than interactive login — e.g. \"deploy to vercel\", \"set up vercel\", \"add environment variables to vercel\".",
+    "size": 10434,
+    "files": 1,
+    "scripts": 0
+   },
+   "vercel-composition-patterns": {
+    "path": "skills/composition-patterns",
+    "description": "",
+    "size": 2885,
+    "files": 14,
+    "scripts": 0
+   },
+   "vercel-optimize": {
+    "path": "skills/vercel-optimize",
+    "description": "Use for Vercel cost and performance optimization on deployed projects, especially Next.js, SvelteKit, Nuxt, and limited Astro apps. Collect Vercel metrics, usage, project config, and code scan results first; investigate only metric-backed candidates; produce ranked recommendations grounded in verified files and version-aware Vercel/framework docs. Trigger for Vercel bill reduction, slow or expensive routes, caching opportunities, Function Invocations, Build Minutes, Fast Data Transfer, Core Web Vitals, Bot Management, Fluid compute, or cost breakdown requests.",
+    "size": 17311,
+    "files": 156,
+    "scripts": 90
+   },
+   "vercel-react-best-practices": {
+    "path": "skills/react-best-practices",
+    "description": "React and Next.js performance optimization guidelines from Vercel Engineering. This skill should be used when writing, reviewing, or refactoring React/Next.js code to ensure optimal performance patterns. Triggers on tasks involving React components, Next.js pages, data fetching, bundle optimization, or performance improvements.",
+    "size": 7254,
+    "files": 76,
+    "scripts": 0
+   },
+   "vercel-react-native-skills": {
+    "path": "skills/react-native-skills",
+    "description": "",
+    "size": 4442,
+    "files": 42,
+    "scripts": 0
+   },
+   "vercel-react-view-transitions": {
+    "path": "skills/react-view-transitions",
+    "description": "Guide for implementing smooth, native-feeling animations using React's View Transition API (`<ViewTransition>` component, `addTransitionType`, and CSS view transition pseudo-elements). Use this skill whenever the user wants to add page transitions, animate route changes, create shared element animations, animate enter/exit of components, animate list reorder, implement directional (forward/back) navigation animations, or integrate view transitions in Next.js. Also use when the user mentions view transitions, `startViewTransition`, `ViewTransition`, transition types, or asks about animating between UI states in React without third-party animation libraries.",
+    "size": 14439,
+    "files": 9,
+    "scripts": 0
+   },
+   "web-design-guidelines": {
+    "path": "skills/web-design-guidelines",
+    "description": "Review UI code for Web Interface Guidelines compliance. Use when asked to \"review my UI\", \"check accessibility\", \"audit design\", \"review UX\", or \"check my site against best practices\".",
+    "size": 2077,
+    "files": 2,
+    "scripts": 0
+   },
+   "writing-guidelines": {
+    "path": "skills/writing-guidelines",
+    "description": "Review docs/prose for Writing Guidelines compliance. Use when asked to \"review my docs\", \"check writing style\", \"audit prose\", \"review docs voice and tone\", or \"check this page against the writing handbook\".",
+    "size": 1233,
+    "files": 1,
+    "scripts": 0
    }
   }
  }

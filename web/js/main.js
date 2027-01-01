@@ -253,7 +253,7 @@ function openPanel(s, { focus = false } = {}) {
         s.install && h('p', { class: 'quiet after' }, `터미널에서 실행하거나, Claude에게 "${s.name} 스킬을 설치해 줘"라고 말하면 돼요.`)),
       !s.curated && h('p', { class: 'note' }, '아직 한국어 설명이 없어서 원문 설명을 그대로 보여 드려요. Claude에게 "ai_skill 설명집에 이 스킬을 추가해 줘"라고 하면 채울 수 있어요.'),
       s.say.length > 0 && !s.typed && h('section', {}, h('h3', {}, s.installed ? '이렇게 말하면 켜져요' : '설치한 다음에는 이렇게 말하면 켜져요'), s.say.map((t) => copyLine(t))),
-      s.installed && h('section', {}, h('h3', {}, s.typed ? '직접 입력해야만 켜져요' : '콕 집어 부르기'), copyLine(`/${s.call}`, 'code')),
+      (s.installed || s.typed) && h('section', {}, h('h3', {}, !s.installed ? '설치한 다음에 직접 입력해야 켜져요' : s.typed ? '직접 입력해야만 켜져요' : '콕 집어 부르기'), copyLine(`/${s.call}`, 'code')),
       steps.length > 0 && h('section', { class: 'how' }, h('div', { class: 'how-top' }, h('h3', {}, s.curated ? '이런 순서로 일해요' : '지침서의 순서'), playBtn), h('ol', {}, steps)),
       s.next.length > 0 && h('section', {}, h('h3', {}, '이어서 쓰면 좋은 스킬'), h('div', { class: 'chips' }, s.next.map((id) => { const n = byId(id); return h('button', { type: 'button', class: 't-press', onclick: () => pick(id, title) }, dot(collectionOf(n.collection).color), n.ko, off(n)); }))),
       h('section', {}, h('h3', {}, '스킬 정보'), h('dl', { class: 'facts' }, facts.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
@@ -325,7 +325,7 @@ function drawGuide() {
       ['실행 프로그램', run.length, '글로 된 지침뿐 아니라 직접 돌리는 프로그램도 든 스킬이에요. 화면에서 고리를 두르고 있어요.'],
     ]),
     ...(rest.length ? [h('h3', {}, '아직 설치하지 않은 스킬'),
-      h('p', { class: 'quiet' }, `설치한 스킬과 같은 저장소에 ${rest.length}개가 더 있어요. 화면에서는 어둡게 나오고 이름 옆에 "설치 전"이 붙어요. 눌러 보면 무엇을 하는 스킬인지와 설치 방법이 나와요.`)] : []));
+      h('p', { class: 'quiet' }, `설치한 스킬과 같은 저장소, 그리고 눈여겨보는 저장소에 ${rest.length}개가 더 있어요. 화면에서는 어둡게 나오고 이름 옆에 "설치 전"이 붙어요. 눌러 보면 무엇을 하는 스킬인지와 설치 방법이 나와요.`)] : []));
 }
 
 // ---------------------------------------------------------------- 하고 싶은 일로 찾기

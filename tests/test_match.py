@@ -22,6 +22,16 @@ REPO_ONLY = [
     ("인스타 이미지 만들고 싶은데", "design"),
     ("우리 앱 움직임 점수 매겨줘", "transitions-agent"),
     ("화면 보면서 애니메이션 조절하고 싶어", "refine-live"),
+    ("사이트를 버셀에 배포해줘", "deploy-to-vercel"),
+    ("리액트 화면이 느려", "vercel-react-best-practices"),
+    ("스크린샷과 똑같은 화면을 만들어줘", "image-to-ui"),
+    ("창을 손으로 끌어서 닫게 해줘", "gestures"),
+    ("휴대폰에서 웹이 앱처럼 느껴지게 해줘", "mobile-native"),
+    ("사진이 뜰 때 화면이 덜컥 밀려", "fix-layout-shift"),
+    ("이름이 길면 화면이 깨지는지 봐줘", "break-ui"),
+    ("움직임이 너무 많아 덜어내줘", "improve-animations"),
+    ("결제 화면을 잘 만든 앱을 찾아줘", "ui-radar"),
+    ("여러 시안을 만들어서 비교하고 싶어", "prototype"),
 ]
 
 CASES = [
@@ -58,6 +68,11 @@ CASES = [
     ("서비스 흐름도 그려줘", "diagram-design"),
     ("우리 회사 조직도 그려줘", "diagram-design"),
     ("프로젝트 일정을 간트 차트로 그려줘", "diagram-design"),
+    ("이 화면에서 AI가 만든 티를 없애줘", "unslop"),
+    ("이 화면을 더 차분하게 다듬어줘", "impeccable"),
+    ("버튼을 누르는 느낌이 어색해", "make-interfaces-feel-better"),
+    ("버튼 문구를 쉬운 말로 고쳐줘", "taste-copywriting"),
+    ("포트폴리오 페이지 만들어줘", "design-taste-frontend"),
 ]
 
 
@@ -152,6 +167,12 @@ class MatchTest(unittest.TestCase):
         for q in ("오늘 저녁 뭐 먹지", "안녕", "ㅋㅋㅋ", "", "   ", "?!"):
             with self.subTest(q=q):
                 self.assertEqual(self.m.find(q), [])
+
+    def test_design_words_do_not_pull_in_other_requests(self):
+        """화면을 다듬는 스킬이 많아서, 화면 이야기가 아닌 요청까지 가져가지 않는지 본다."""
+        for q in ("서버가 자꾸 끊겨", "서비스가 버벅거려", "번역이 어색해", "계약서 진동 조항 봐줘"):
+            with self.subTest(q=q):
+                self.assertEqual({r["id"] for r in self.m.find(q)} & {"improve-animations", "make-interfaces-feel-better", "animate-expo", "gestures"}, set())
 
     def test_short_english_key_needs_word_boundary(self):
         ids = [r["id"] for r in self.m.find("build equipment")]

@@ -13,6 +13,7 @@
 - 프로젝트    <프로젝트 폴더>/skills-lock.json
 
 저장소에는 있지만 이 컴퓨터에는 없는 스킬도 installed=False 로 함께 낸다. 목록은 data/repos.json 에 적어 둔 것을 쓴다(server/repos.py).
+하나도 설치하지 않은 저장소는 설명집(data/catalog.json)의 collections 에 적어 둔 것만 낸다.
 
 한국어 설명은 data/catalog.json 에서 온다. 거기에 없는 스킬은 SKILL.md 의 설명과 제목으로 채운다.
 """
@@ -20,6 +21,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
@@ -105,11 +107,10 @@ def _locked(path: Path) -> Dict[str, str]:
 
 def _count_files(folder: Path) -> Tuple[int, int]:
     files = scripts = 0
-    for p in folder.rglob("*"):
-        if SKIP_DIRS.intersection(p.relative_to(folder).parts) or not p.is_file():
-            continue
-        files += 1
-        scripts += p.suffix.lower() in SCRIPT_TYPES
+    for _, dirs, names in os.walk(folder):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        files += len(names)
+        scripts += sum(os.path.splitext(n)[1].lower() in SCRIPT_TYPES for n in names)
     return files, scripts
 
 
@@ -164,9 +165,9 @@ def _found(home: Path, projects: Path, desktop: Path) -> Iterator[Dict[str, Any]
         yield {"md": md, "source": "project", "project": root.name, "repo": _locked(root / "skills-lock.json").get(md.parent.name)}
 
 
-def _missing(skills: Dict[str, Dict[str, Any]], repos: Dict[str, Any], entries: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """저장소에는 있지만 설치하지 않은 스킬. 하나라도 설치한 저장소만 본다."""
-    have: Dict[str, Dict[str, str]] = {}
+def _missing(skills: Dict[str, Dict[str, Any]], repos: Dict[str, Any], entries: Dict[str, Any], known: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """저장소에는 있지만 설치하지 않은 스킬. 하나라도 설치한 저장소와 설명집에 적어 둔 저장소만 본다."""
+    have: Dict[str, Dict[str, str]] = {r: {} for r in known if r in repos}
     for s in skills.values():
         if s["repo"]:
             have.setdefault(s["repo"], {})[s["name"]] = s["source"]
@@ -179,7 +180,7 @@ def _missing(skills: Dict[str, Dict[str, Any]], repos: Dict[str, Any], entries: 
                 continue
             out.append({
                 "id": f"{repo}/{name}" if name in skills else name, "call": name, "name": name, "source": "repo", "plugin": None, "repo": repo,
-                "project": None, "installed": False, "enabled": True, "description": rec["description"], "typed": False, "path": None,
+                "project": None, "installed": False, "enabled": True, "description": rec["description"], "typed": bool(entries.get(name, {}).get("typed")), "path": None,
                 "size": rec["size"], "files": rec["files"], "scripts": rec["scripts"], "updated": 0, "checked": info["checked"],
                 "install": None if by_plugin else f"npx skills add {repo} -g -a claude-code -s {name}" + (" --full-depth" if rec.get("deep") else ""),
                 "page": f"https://github.com/{repo}/blob/HEAD/{rec['path']}/SKILL.md",
@@ -259,7 +260,7 @@ def scan(catalog: Dict[str, Any], home: Optional[Path] = None, projects: Optiona
             "scripts": None, "updated": 0, **_describe(entries[call], call, "", ""),
         }
 
-    skills.update((s["id"], s) for s in _missing(skills, repos or {}, entries))
+    skills.update((s["id"], s) for s in _missing(skills, repos or {}, entries, catalog.get("collections", {})))
     order = {s["id"]: i for i, s in enumerate(catalog["systems"])}
     rank = {k: i for i, k in enumerate(entries)}
     out = sorted(skills.values(), key=lambda s: (not s["installed"], order.get(s["system"], 99), rank.get(s["call"], 999), s["id"]))

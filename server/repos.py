@@ -1,8 +1,9 @@
-"""설치한 스킬이 온 GitHub 저장소에 어떤 스킬이 더 있는지 확인해서 data/repos.json 에 적어 둔다.
+"""설치한 스킬이 온 GitHub 저장소와 설명집에 적어 둔 저장소에 어떤 스킬이 있는지 확인해서 data/repos.json 에 적어 둔다.
 
 python3 main.py --check-repos 로 직접 켰을 때만 인터넷을 쓴다. 사이트는 적어 둔 파일만 읽는다.
 저장소 맨 위의 skills/, .claude/skills/, .agents/skills/ 를 먼저 보고, 그 밖의 폴더에 있는 스킬은 deep 으로 표시한다.
-이름이 같은 스킬은 복사본이므로 한 번만 센다.
+스킬 이름은 폴더 이름이 아니라 SKILL.md 의 name 이다. 설치하면 그 이름의 폴더가 생긴다.
+이름이 같은 스킬은 복사본이므로 한 번만 센다. 다른 스킬의 폴더 안에 든 것은 그 스킬의 일부이고, 시험용 폴더(tests)의 것은 스킬이 아니므로 세지 않는다.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from urllib.parse import quote
 from .scan import SCRIPT_TYPES, SKIP_DIRS, parse_frontmatter
 
 SHELF = re.compile(r"(?:\.claude/|\.agents/)?skills/([\w.-]+)")
+NOT_SKILLS = SKIP_DIRS | {"tests", "test"}
 
 
 def _get(url: str) -> bytes:
@@ -32,7 +34,7 @@ def read_repo(repo: str, get: Callable[[str], bytes] = _get) -> Optional[Dict[st
     if tree.get("truncated"):
         return None
     paths = [t["path"] for t in tree["tree"] if t["type"] == "blob"]
-    every = [p[:-len("/SKILL.md")] for p in sorted(paths, key=len) if p.endswith("/SKILL.md") and not SKIP_DIRS.intersection(p.split("/"))]
+    every = [p[:-len("/SKILL.md")] for p in sorted(paths, key=len) if p.endswith("/SKILL.md") and not NOT_SKILLS.intersection(p.split("/"))]
     folders: Dict[str, str] = {}
     for m in filter(None, map(SHELF.fullmatch, every)):
         folders.setdefault(m.group(1), m.group(0))
@@ -42,11 +44,15 @@ def read_repo(repo: str, get: Callable[[str], bytes] = _get) -> Optional[Dict[st
     def read(folder: str) -> str:
         return get(f"https://raw.githubusercontent.com/{repo}/{tree['sha']}/{quote(folder)}/SKILL.md").decode("utf-8")
 
+    copies, tops = set(folders), tuple(f + "/" for f in folders.values())
+    with ThreadPoolExecutor(6) as pool:                                  # 폴더 이름이 스킬 이름과 다를 수 있다
+        named = list(pool.map(lambda f: parse_frontmatter(read(f))[0].get("name", ""), folders.values()))
+    folders = {own if re.fullmatch(r"[\w.-]+", own) else name: folder for own, (name, folder) in zip(named, folders.items())}
     deep = set()
     for folder in every:
-        if SHELF.fullmatch(folder) or PurePosixPath(folder).name in folders:
+        if SHELF.fullmatch(folder) or PurePosixPath(folder).name in copies or folder.startswith(tops):
             continue
-        name = parse_frontmatter(read(folder))[0].get("name", "")       # 폴더 이름이 스킬 이름과 다를 수 있다
+        name = parse_frontmatter(read(folder))[0].get("name", "")
         if re.fullmatch(r"[\w.-]+", name) and name not in folders:
             folders[name] = folder
             deep.add(name)
@@ -81,5 +87,6 @@ def check(repos: Iterable[str], old: Dict[str, Any], say: Callable[[str], None] 
     return out
 
 
-def installed_repos(skills: List[Dict[str, Any]]) -> List[str]:
-    return [s["repo"] for s in skills if s["repo"] and s["installed"]]
+def wanted_repos(skills: List[Dict[str, Any]], known: Iterable[str]) -> List[str]:
+    """확인할 저장소: 하나라도 설치한 저장소와, 설명집의 collections 에 '주인/저장소' 로 적어 둔 저장소"""
+    return [s["repo"] for s in skills if s["repo"] and s["installed"]] + [r for r in known if re.fullmatch(r"[\w.-]+/[\w.-]+", r)]
