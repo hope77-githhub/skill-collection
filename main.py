@@ -36,7 +36,7 @@ def check_repos() -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="설치된 AI 스킬을 3D 키보드로 보여 줍니다.")
+    ap = argparse.ArgumentParser(description="설치된 AI 스킬을 3D 게임기로 보여 줍니다.")
     ap.add_argument("--port", type=int, default=int(os.environ.get("AI_SKILL_PORT", PORT)))
     ap.add_argument("--no-browser", action="store_true", help="브라우저를 자동으로 열지 않기")
     ap.add_argument("--check-repos", action="store_true", help="설치한 저장소에 스킬이 더 있는지 GitHub에서 확인하고 끝내기")

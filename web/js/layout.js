@@ -1,139 +1,56 @@
-// 어느 판에 어떤 키를 어디에 놓을지만 계산하는 파일. 화면도 three.js 도 모른다.
-// 단위는 화면 픽셀이고 판의 왼쪽 위가 (0, 0) 이다. 키의 x, z 는 키 한가운데, w, d 는 키가 차지하는 칸의 크기다.
+// 무엇을 어디에 놓을지 계산한다. 그리는 일은 하지 않아서 브라우저 없이 시험할 수 있다 (tests/layout.test.mjs).
+// 길이 단위는 3D 공간의 칸(카트리지 폭이 1.34)이고, y 는 위로 갈수록 커진다. 게임 화면 안의 지도만 화면 점 단위다.
 
-const PAD = 15;                       // 키보드 테두리 두께
-const HEAD = 37, LINE = 11;           // 묶음 이름 줄의 높이와 글자 자리. 키가 솟아 있어서 아래쪽은 키에 가려지므로 글자를 위로 붙인다
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-export const isNarrow = (view) => view.w < 620;
+export const CART = { w: 1.34, h: 1.7, d: .26, dx: 1.58, dy: 1.96 };
+export const CARD = { w: 2.06, h: .6, d: .1, dx: 2.24, dy: .76 };
+/** 게임기: bw, bh 몸통, sw, sh 액정, sx, sy 액정 자리, W, H 액정의 점 개수 */
+export const WIDE = { tall: false, bw: 13.6, bh: 5.73, sw: 8.7, sh: 4.9, sx: 0, sy: 0, W: 1280, H: 720 };
+export const TALL = { tall: true, bw: 5.4, bh: 9.3, sw: 4.5, sh: 5.25, sx: 0, sy: 1.25, W: 720, H: 840 };
+/** 가로 게임기의 액정이 작게 보이는 창에서는 점을 줄여 글자를 크게 쓴다. px 는 액정이 보이는 폭 */
+export const wideFor = (px) => (px > 640 ? WIDE : px > 440 ? { ...WIDE, W: 960, H: 540 } : { ...WIDE, W: 768, H: 432 });
 
-/** n개를 한 줄에 많아야 cols개씩 나눈다. 남는 칸이 없도록 줄마다 개수를 고르게 하고, 모자란 줄은 키가 넓어진다. */
-export function rowsOf(n, cols) {
-  const rows = Math.ceil(n / cols), base = Math.floor(n / rows), more = n % rows;
-  return Array.from({ length: rows }, (_, r) => base + (r < more ? 1 : 0));
+const spread = (n, cols, dx, dy, x0, y0) => Array.from({ length: n }, (_, i) => { const row = Math.floor(i / cols), last = Math.ceil(n / cols) - 1, cnt = row === last ? n - last * cols : cols; return { row, col: i % cols, x: x0 + (i % cols - (cnt - 1) / 2) * dx, y: y0 - row * dy }; });
+
+/** 첫 화면: 위에 카트리지, 아래에 창 너비를 채운 게임기. 게임기는 아래쪽이 창 밖으로 나가도 되고, 카트리지를 꽂으면 카메라가 내려가 전부 보인다.
+    room 은 빈자리의 크기(화면 점), cover 는 그 아래쪽에서 입력칸이 덮는 높이. 모두 놓으면 너무 작아지는 낮은 창에서는 한 줄로 놓고 옆으로 민다(swipe) */
+export function homeLayout({ carts, pins }, { w, h, cover = 0 }, S) {
+  const side = w < 600 ? 8 : 14, cw = Math.min(w - side * 2, h * (S.tall ? .95 : 2.6)), ch = cw * S.bh / S.bw, gap = .3, most = 100, wide = w - side * 2, pinRows = (u) => (pins ? Math.ceil(pins / Math.max(1, Math.floor(wide / u / CARD.dx))) : 0), pinH = (u) => (pins ? pinRows(u) * CARD.dy + .12 : 0);
+  const fit = (r, f) => { const cols = Math.ceil(carts / r); let u = Math.min(most, wide / (cols * CART.dx)); for (let i = 0; i < 4; i++) u = Math.min(u, (h - f * ch) / (r * CART.dy + gap + pinH(u))); return { r, f, cols, u }; };
+  const tries = []; for (const f of [1, .9, .8, .7, .6, .5, .42, .34]) for (let r = 1; r <= Math.min(carts, 8); r++) tries.push(fit(r, f));
+  const top = Math.max(...tries.map((t) => t.u)); let best = tries.filter((t) => t.u >= top * .93).sort((a, b) => b.f - a.f || b.u - a.u)[0], swipe = 0; const line = best.u * CART.w < 62;
+  if (line) { const u = Math.min(most, (h - .34 * ch) / (CART.dy + gap + (pins ? CARD.dy + .12 : 0))); best = { r: 1, cols: carts, u }; swipe = Math.max(0, (Math.max(carts * CART.dx, pins * CARD.dx) + .2 - w / u) / 2); }
+  // 한 줄로 밀 때는 카트리지와 카드가 왼쪽 끝에서 나란히 시작한다
+  const left = (n, dx) => (swipe ? (n * dx - Math.max(carts * CART.dx, pins * CARD.dx)) / 2 : 0), { r, u, cols } = best, W = w / u, H = h / u, s = cw / u / S.bw, pr = line ? Math.min(pins, 1) : pinRows(u), ph = pr ? pr * CARD.dy + .12 : 0, used = r * CART.dy + gap + ph + S.bh * s, y0 = -Math.max(0, (H - used) / 2);
+  const y1 = y0 - r * CART.dy - .08, con = { x: 0, y: y1 - ph - (gap - .08) - S.bh / 2 * s, s }, lcd = con.y + (S.sy + S.sh / 2) * s, free = Math.min(1, Math.max(.08, (lcd + H - cover / u) / (S.sh * s))), per = line && pins ? pins : Math.max(1, Math.floor(wide / u / CARD.dx));
+  return { cols, rows: r, unit: u, con, swipe, free, cells: spread(carts, cols, CART.dx, CART.dy, left(carts, CART.dx), y0 - CART.dy / 2), cards: spread(pins, per, CARD.dx, CARD.dy, left(pins, CARD.dx), y1 - CARD.dy / 2), view: { x: 0, y: -H / 2, w: W, h: H, scroll: false } };
 }
 
-/** 폭 W 를 꽉 채우는 키 줄들. 다음 줄이 시작할 높이를 돌려준다. */
-function fillRows(keys, items, { x = 0, z, W, cols, d }) {
-  let at = 0;
-  for (const n of rowsOf(items.length, cols)) {
-    const w = W / n;
-    for (let k = 0; k < n; k++) keys.push({ ...items[at++], x: x + (k + .5) * w, z: z + d / 2, w, d });
-    z += d;
-  }
-  return z;
+/** 모든 스킬: 묶음 이름 아래에 작은 카드를 줄 맞춰 놓는다. counts 는 묶음마다 든 개수 */
+export function everyLayout(counts, room) {
+  const cols = Math.max(2, Math.min(8, Math.floor(room.w / 168))), w = cols * CARD.dx + .3, cards = [], heads = []; let y = -.2;
+  counts.forEach((n, g) => { heads.push({ x: -w / 2 + .15 + (CARD.dx - CARD.w) / 2, y: y - .28 }); y -= .62; for (let i = 0; i < n; i++) cards.push({ group: g, col: i % cols, x: (i % cols - (cols - 1) / 2) * CARD.dx, y: y - Math.floor(i / cols) * CARD.dy - CARD.dy / 2 }); y -= Math.ceil(n / cols) * CARD.dy + .34; });
+  return { cols, cards, heads, view: { x: 0, y: y / 2, w, h: -y, scroll: true } };
 }
 
-/** 칸 크기가 모두 같은 격자 */
-function grid(keys, items, { x = 0, z, cols, w, d }) {
-  items.forEach((it, k) => keys.push({ ...it, x: x + (k % cols + .5) * w, z: z + (Math.floor(k / cols) + .5) * d, w, d }));
-  return z + Math.ceil(items.length / cols) * d;
+/** 게임 화면 위쪽 이름 줄과 아래쪽 단추 안내 줄의 높이 */
+export const HEAD = 56, FOOT = 60;
+/** 게임 화면 속 지도: 스테이지를 뱀처럼 이어진 길에 놓는다. 넘치면 h 가 화면보다 커지고 걸어가면 따라 움직인다 */
+export function mapLayout(n, { W, H, tall }) {
+  const top = HEAD + 8, cols = tall ? (n < 4 ? 1 : n < 10 ? 2 : 3) : n < 4 ? n : n < 10 ? 3 : n <= 16 || W < 1200 ? 4 : 5, rows = Math.ceil(n / cols), cx = (W - 48) / cols, least = tall ? 168 : 146, room = H - top - FOOT - 12, cy = Math.max(least, Math.min(room / rows, 240)), all = Math.max(H, top + rows * cy + FOOT + 12), y0 = top + (all - top - FOOT - 12 - rows * cy) / 2;
+  const tw = Math.min(cx - 28, 300), th = Math.min(84, cy - 66);
+  return { cols, rows, h: all, tw, th, tiles: Array.from({ length: n }, (_, i) => { const row = Math.floor(i / cols), k = i % cols, col = row % 2 ? cols - 1 - k : k; return { row, col, x: 24 + (col + .5) * cx, y: y0 + row * cy + cy - th / 2 - 12 }; }) };
 }
 
-const finish = (board) => ({ signs: [], wells: [], ...board, W: board.W + PAD * 2, D: board.D + PAD * 2, pad: PAD });
-
-/** 1단계. 맨 윗줄은 내 자리, 가운데는 묶음, 맨 아래 긴 키는 모든 스킬 */
-export function homeBoard({ groups, mine, total }, view) {
-  const narrow = isNarrow(view), many = groups.length > 8, W = Math.min(view.w - PAD * 2, 1180), keys = [], wells = [], signs = [];
-  const cols = narrow ? 2 : many ? (W > 900 ? 5 : 4) : W > 760 ? 4 : 3, rows = rowsOf(groups.length, cols).length;
-  const head = HEAD + 7, fn = 62, space = narrow ? 56 : 60, gap = 16, fnCols = narrow ? 2 : W > 900 ? 6 : 4;
-  const fnRows = Math.max(1, Math.ceil(mine.length / fnCols));
-  const d = clamp((view.h - PAD * 2 - head - fn * fnRows - gap - space) / rows, narrow ? 94 : many ? 96 : 118, narrow ? 132 : 196);
-
-  signs.push({ text: '내 자리', sub: mine.length ? '자주 쓰는 스킬' : '', x: 4, z: LINE, size: 15 });
-  wells.push({ x: 0, z: head, w: W, d: fn * fnRows });
-  if (mine.length) grid(keys, mine, { z: head, cols: fnCols, w: W / fnCols, d: fn });
-  else signs.push({ text: '비어 있어요.', sub: narrow ? '스킬을 열고 내 자리에 놓아 보세요.' : '스킬을 열고 ‘내 자리에 놓기’를 누르면 여기서 바로 열 수 있어요.', x: 14, z: head + fn / 2, size: narrow ? 13 : 15, on: 'well' });
-  let z = head + fn * fnRows + gap;
-  const top = z;
-  z = fillRows(keys, groups, { z, W, cols, d });
-  keys.push({ ...total, x: W / 2, z: z + space / 2, w: W, d: space });
-  z += space;
-  wells.push({ x: 0, z: top, w: W, d: z - top });
-  return finish({ keys, wells, signs, W, D: z, tilt: narrow ? 1.34 : 1.1 });
+/** 스테이지 속 발판: 일하는 순서가 왼쪽 아래에서 오른쪽 위로 올라간다 */
+export function stepLayout(n, { W, H, tall }) {
+  if (tall) { const pw = Math.min(W * .58, 420), ph = 92, gap = Math.min(140, (H - 340) / Math.max(n - 1, 1)); return { pw, ph, at: Array.from({ length: n }, (_, i) => ({ x: n === 1 ? W / 2 : W * (i % 2 ? .66 : .34), y: H - 212 - i * gap })) }; }
+  const pw = Math.min((W - 40) / n - 16, 260), ph = 96, low = H - (H < 500 ? 196 : 240), rise = n > 1 ? Math.min(74, (low - HEAD - 62) / (n - 1)) : 0;
+  return { pw, ph, at: Array.from({ length: n }, (_, i) => ({ x: 20 + (i + .5) * (W - 40) / n, y: low - i * rise })) };
 }
 
-/** 2단계. 묶음 하나를 펼친 판. 키마다 이름과 한 줄 설명을 적을 만큼 크게 만든다. */
-export function groupBoard({ have, rest }, view) {
-  const narrow = isNarrow(view), max = view.w - PAD * 2, n = Math.max(have.length, rest.length);
-  const most = narrow ? 2 : clamp(Math.floor(max / 222), 2, 6), cols = clamp(n, narrow ? 2 : Math.min(3, most), most);
-  const w = Math.min(max / cols, 300), W = w * cols, d = narrow ? 164 : 154, keys = [], wells = [], signs = [];
-  let z = 0;
-  for (const [text, items] of [['설치한 스킬', have], ['설치 전', rest]]) {
-    if (!items.length) continue;
-    if (z) z += 14;
-    signs.push({ text, sub: `${items.length}개`, x: 4, z: z + LINE, size: 15 });
-    z += HEAD;
-    const end = grid(keys, items, { z, cols, w, d });
-    wells.push({ x: 0, z, w: W, d: end - z, tint: true });
-    z = end;
-  }
-  return finish({ keys, wells, signs, W, D: z, tilt: narrow ? 1.38 : 1.3 });
-}
-
-/** 폭이 L칸인 줄기 M개에 묶음을 쌓는다. 한 줄이 안 되는 작은 묶음은 옆으로 나란히 붙인다. */
-function stack(groups, L, M, c) {
-  const shelves = [], small = [];
-  for (const g of groups) {
-    const n = g.items.length;
-    if (n >= L) { shelves.push({ parts: [{ g, x: 0, cols: L }], rows: Math.ceil(n / L) }); continue; }
-    const need = Math.min(L, Math.max(n, 2)), home = small.find((s) => s.used + need <= L);      // 키가 하나여도 묶음 이름이 들어갈 두 칸은 준다
-    if (home) { home.parts.push({ g, x: home.used, cols: need }); home.used += need; } else { const s = { parts: [{ g, x: 0, cols: need }], rows: 1, used: need }; small.push(s); shelves.push(s); }
-  }
-  const lanes = Array.from({ length: M }, () => ({ z: 0, shelves: [] }));
-  for (const s of shelves.sort((a, b) => b.rows - a.rows)) {
-    const lane = lanes.reduce((a, b) => (b.z < a.z - 1e-6 ? b : a));
-    s.z = lane.z; lane.shelves.push(s); lane.z += c.head + s.rows * c.d + c.gap;
-  }
-  return { lanes, L, M, W: M * L * c.w + (M - 1) * c.lane, D: Math.max(...lanes.map((l) => l.z)) - c.gap };
-}
-
-/** 모든 키 판. 화면 비율에 맞춰 이름이 가장 크게 보이는 배치를 고른다. 좁은 화면에서는 이름이 읽히는 폭을 지키고 아래로 길어진다. */
-export function everyBoard(groups, view) {
-  const narrow = isNarrow(view), unit = { w: 1, d: narrow ? .46 : .5, head: .25, gap: .08, lane: .16 }, least = 138, good = 156, most = 186;       // 파일명과 한국어 이름, 두 줄이 읽히는 크기
-  let best = null;
-  for (let M = 1; M <= 6; M++) for (let L = 2; L <= 14; L++) {
-    const p = stack(groups, L, M, unit), px = Math.min((view.w - PAD * 2) / p.W, most);
-    if (px < least) continue;
-    const tall = (view.h - PAD * 2) / p.D, fit = Math.min(px, tall);
-    const score = fit >= least ? 1000 + fit : 500 - Math.abs(px - good) * 4 - (p.D * px) / 100;       // 한 화면에 들어가면 글자가 큰 쪽, 아니면 알맞은 크기에서 짧은 쪽
-    if (!best || score > best.score) best = { ...p, score, px: fit >= least ? fit : px };
-  }
-  best ??= { ...stack(groups, 2, 1, unit), px: (view.w - PAD * 2) / 2 };
-  const u = best.px, keys = [], wells = [], signs = [];
-  best.lanes.forEach((lane, m) => {
-    const x0 = m * (best.L * unit.w + unit.lane) * u;
-    for (const s of lane.shelves) for (const { g, x, cols } of s.parts) {
-      const left = x0 + x * unit.w * u, top = s.z * u, head = unit.head * u;
-      signs.push({ text: g.name, sub: String(g.items.length), x: left + 3, z: top + LINE, size: 14.5, max: cols * unit.w * u - 6 });
-      wells.push({ x: left, z: top + head, w: cols * unit.w * u, d: s.rows * unit.d * u });
-      grid(keys, g.items, { x: left, z: top + head, cols, w: unit.w * u, d: unit.d * u });
-    }
-  });
-  return finish({ keys, wells, signs, W: best.W * u, D: best.D * u, tilt: narrow ? 1.38 : 1.3 });
-}
-
-/** 3단계. 스킬 하나의 조작판. 큰 키가 스킬이고, 가운데 줄을 누르면 아래 줄과 설명 창이 바뀐다. */
-export function skillBoard({ hero, parts, extras }, view) {
-  const narrow = isNarrow(view), W = Math.min(view.w - PAD * 2, 860), H = Math.min(view.h - PAD * 2, 600), keys = [], wells = [];
-  const gap = narrow ? 6 : 14, d1 = clamp(H * .42, 84, 230), d2 = clamp(H * .22, 46, 104), d3 = clamp(H - d1 - d2 - gap * 2, 58, 150);
-  keys.push({ ...hero, x: W / 2, z: d1 / 2, w: W, d: d1 });
-  fillRows(keys, parts, { z: d1 + gap, W, cols: 4, d: d2 });
-  const z = d1 + d2 + gap * 2;
-  if (extras.length > 1) fillRows(keys, extras, { z, W, cols: 5, d: d3 }); else grid(keys, extras, { z, cols: 1, w: W * (narrow ? 1 : .6), d: d3 });
-  wells.push({ x: 0, z: 0, w: W, d: d1, tint: true }, { x: 0, z: d1 + gap, w: W, d: d2 }, { x: 0, z, w: W, d: d3 });
-  return finish({ keys, wells, W, D: z + d3, tilt: narrow ? 1.34 : 1.16 });
-}
-
-/** 화살표를 눌렀을 때 그 방향에서 가장 가까운 키 */
-export function nextKey(keys, from, dir) {
-  const [dx, dz] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[dir];
-  let best = null, least = Infinity;
-  for (const k of keys) {
-    if (k === from) continue;
-    const x = k.x - from.x, z = k.z - from.z, ahead = x * dx + z * dz, side = Math.abs(x * dz) + Math.abs(z * dx);
-    if (ahead < (dx ? from.w : from.d) * .3) continue;
-    const far = ahead + side * (dx ? 6 : 2);                 // 옆으로 갈 때는 같은 줄을 지키고, 위아래는 가까운 줄부터
-    if (far < least) { least = far; best = k; }
-  }
+/** 지금 것에서 화살표 방향으로 가장 가까운 것. 없으면 null */
+export function nextItem(list, now, dir) {
+  const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[dir] ?? [0, 0]; let best = null, least = Infinity;
+  for (const o of list) { if (o === now) continue; const ax = o.x - now.x, ay = o.y - now.y, along = ax * dx + ay * dy, side = Math.abs(ax * dy) + Math.abs(ay * dx); if (along < .05) continue; const far = along + side * 2.6; if (far < least) { least = far; best = o; } }
   return best;
 }

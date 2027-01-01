@@ -1,19 +1,21 @@
-// 화면 전체의 흐름: 데이터 읽기, 주소(#) 관리, 단계마다 어떤 키를 놓을지, 목록과 설명 창, 하고 싶은 일로 찾기.
-// 3D 를 그리는 일은 keyboard.js, 키의 자리를 정하는 일은 layout.js, 색은 palette.js 가 맡는다.
-import { Keyboard } from './keyboard.js';
-import { everyBoard, groupBoard, homeBoard, skillBoard } from './layout.js';
+// 화면 전체의 흐름: 데이터 읽기, 주소(#) 관리, 단계마다 게임기에 무엇을 보여 줄지, 목록과 설명 창, 하고 싶은 일로 찾기.
+// 게임기와 카트리지를 만들고 움직이는 일은 game.js, 자리를 정하는 일은 layout.js, 색은 palette.js 가 맡는다.
+import { Game } from './game.js';
 import { LOOKS, groupColors } from './palette.js';
+import { sound } from './sound.js';
 
 const $ = (s) => document.querySelector(s);
 const wide = matchMedia('(min-width: 900px)');
+const beside = matchMedia('(min-width: 900px), (max-height: 480px)');      // 설명 창이 아래가 아니라 옆에서 나오는 화면
+const low = matchMedia('(max-height: 560px)');                              // 낮은 창. 입력칸을 접어 두고 게임기에 자리를 모두 준다
 const SOURCES = { personal: '직접 설치', plugin: '플러그인', app: 'Claude 앱 기본', builtin: 'Claude Code 내장', project: '프로젝트 전용', repo: '아직 설치하지 않음' };
 
 let data = { systems: [], collections: [], skills: [] };   // systems 는 기능, collections 는 출처가 같은 스킬 모음집
-let keyboard = null;
+let game = null;
 let current = null;          // 열려 있는 스킬
 let opener = null;           // 설명 창을 연 버튼 (닫으면 돌아갈 곳)
 let steps = [];
-let trail = { kind: 'all', id: '' };       // 스킬을 열기 전에 보던 판. '뒤로' 를 누르면 여기로 간다
+let trail = { kind: 'all', id: '' };       // 스킬을 열기 전에 보던 곳. '뒤로' 를 누르면 여기로 간다
 const PINS = 12;             // 내 자리에 놓을 수 있는 개수
 
 /** 사람마다 고른 것은 이 브라우저에 기억한다. 저장이 막혀 있으면 이번에만 적용된다. */
@@ -130,15 +132,15 @@ const route = () => {
   return { kind: kind || 'all', id, part };
 };
 const address = (kind, id, part) => (kind === 'all' ? '#/' : kind === 'every' ? '#/every' : `#/${kind}/${encodeURIComponent(id)}${part && part !== 'use' ? `/${part}` : ''}`);
-let pending = {};             // 다음 이동에만 쓰는 선택 사항 (어느 키를 눌렀는지, 초점을 옮길지)
+let pending = {};             // 다음 이동에만 쓰는 선택 사항 (초점을 어디로 옮길지)
 function go(kind, id = '', opt = {}) {
-  pending = opt;
+  closeAsk(); pending = opt;
   const next = address(kind, id, opt.part);
   if (location.hash === next || (kind === 'all' && !location.hash)) apply();
-  else if (opt.swap) { pending = opt; try { history.replaceState(null, '', next); apply(); } catch { location.hash = next; } } else location.hash = next;      // 기능 키는 옆으로 옮기는 것이라 뒤로 가기에 쌓지 않는다
+  else if (opt.swap) { pending = opt; try { history.replaceState(null, '', next); apply(); } catch { location.hash = next; } } else location.hash = next;      // 볼 내용을 바꾸는 것은 옆으로 옮기는 것이라 뒤로 가기에 쌓지 않는다
 }
 
-/** 지금 주소가 가리키는 판. 없는 이름이면 처음 판 */
+/** 지금 주소가 가리키는 곳. 없는 이름이면 첫 화면 */
 function here() {
   const { kind, id, part } = route();
   const skill = kind === 'skill' ? byId(id) : null;
@@ -147,7 +149,7 @@ function here() {
   return kind === 'every' ? { kind, id: '' } : { kind: 'all', id: '' };
 }
 
-let last = '';                // 방금 전 판의 기준 키. 뒤로 갈 때 그 키로 모이고 초점도 거기로 돌아간다
+let last = '';                // 방금 전에 보던 것. 뒤로 갈 때 초점이 거기로 돌아간다
 function apply() {
   const opt = pending; pending = {};
   const at = here(), { kind, id, skill, part } = at;
@@ -166,121 +168,108 @@ function apply() {
   setInsets();
   const key = skill ? `s:${id}` : at.group ? `g:${kind}:${id}` : kind === 'every' ? 'every' : '';
   const holders = skill ? [`g:use:${skill.system}`, `g:from:${skill.collection}`, 'every'] : [];
-  const from = [opt.from, key, last, ...holders].filter(Boolean);
-  if (keyboard && !list) keyboard.show(key || 'home', boardMaker(at), { from, focus: !!opt.focusKey });
+  const focus = opt.focusKey ? [key, last, ...holders].filter(Boolean) : null;
+  if (game && !list) game.show(viewOf(at), { focus });
   if (key) last = key;
 }
 
 function back() {
   const { kind } = here();
   if (kind === 'all') return;
-  const focusKey = !!document.activeElement?.closest?.('.sheet-3d, #panel, #crumbs');
+  const focusKey = !!document.activeElement?.closest?.('.scene-keys, #panel, #crumbs');
   if (kind === 'skill' && document.body.dataset.view === 'keys') go(trail.kind, trail.id, { focusKey });
   else go('all', '', { focusKey });
 }
 
-/** 위쪽 막대, 설명 창, 입력창이 덮는 만큼을 3D 화면에 알려 준다. 키보드는 남은 자리의 한가운데에 놓인다. */
+/** 위쪽 막대와 설명 창이 덮는 만큼을 3D 화면에 알려 준다. 게임기는 남은 자리를 가득 채운다. */
 function setInsets() {
-  const open = $('#panel').dataset.open === 'true', level = document.body.dataset.level, side = wide.matches && level === 'group';
+  const open = $('#panel').dataset.open === 'true', level = document.body.dataset.level, every = here().kind === 'every';
   document.body.classList.toggle('has-panel', open);
-  document.documentElement.style.setProperty('--panel-w', wide.matches && open ? `${$('#panel').offsetWidth}px` : '0px');
-  const box = innerHeight - $('.ask-box').getBoundingClientRect().top, top = $('.top').offsetHeight, rail = $('#index').offsetHeight;
+  document.body.toggleAttribute('data-long', every);      // 굴려 보는 화면
+  document.body.toggleAttribute('data-low', low.matches);
+  document.documentElement.style.setProperty('--panel-w', beside.matches && open ? `${$('#panel').offsetWidth}px` : '0px');
+  const top = $('.top').offsetHeight, side = beside.matches && open ? $('#panel').offsetWidth : 0;
   document.documentElement.style.setProperty('--top', `${top}px`);
-  keyboard?.setInset(wide.matches
-    ? { left: side ? 214 : 20, right: open ? $('#panel').offsetWidth + 20 : 20, top: top + 18, bottom: box + (level === 'home' ? 46 : 16) }
-    : { left: 0, right: 0, top: top + (level === 'group' ? rail : 0) + 12, bottom: open ? $('#panel').offsetHeight + 8 : box + (level === 'home' ? 44 : 12) });
+  if (!game) return;
+  if (level === 'home' || !game.v) game.area = { top, cover: low.matches ? 0 : $('.ask-box').offsetHeight + (wide.matches ? 36 : 26) };      // 첫 화면의 빈자리. 입력칸은 액정의 아래쪽을 덮는다
+  game.setInset({ left: every ? 12 : 0, right: side + (every ? 12 : 0), top: top + (every ? 14 : 0), bottom: !beside.matches && open ? $('#panel').offsetHeight + 4 : every ? 14 : 0 });
 }
 
-// ---------------------------------------------------------------- 단계마다 놓는 키
+// ---------------------------------------------------------------- 단계마다 게임기에 보여 줄 것
 
+const colorOf = (g) => groupColors(LOOKS[look], g).cap;
 const spoken = (s) => `${nameOf(s)}. ${about(s)}${s.installed ? '' : ' 설치 전.'}`;
-const skillKey = (s, kind) => ({ id: `s:${s.id}`, kind, skill: s.id, label: nameOf(s), sub: koOf(s), note: s.installed ? s.one : `설치 전. ${s.one}`, use: useOf(s), low: !s.installed, say: spoken(s), press: () => go('skill', s.id, { from: `s:${s.id}`, focus: true }) });
+/** 스킬 하나: 게임 화면의 칸, 작은 카드, 다음 스킬이 모두 이것을 쓴다. 색은 기능이고, 이미 기능으로 묶어 보고 있으면(by) 모음집이다 */
+const chip = (s, by) => ({ id: `s:${s.id}`, name: nameOf(s), color: colorOf(by === 'use' ? collectionOf(s.collection) : useOf(s)), seed: `s:${s.id}`, line: s.one, short: koOf(s), count: s.installed ? koOf(s) : '설치 전', go: '열기', low: !s.installed, say: spoken(s), tip: [nameOf(s), koOf(s), s.installed ? s.one : `설치 전. ${s.one}`], press: () => { opener = null; go('skill', s.id, { focus: true }); } });
 
 /** 스킬이 하나뿐인 묶음은 한 번 더 고를 것이 없으니 바로 그 스킬을 연다 */
 function openGroup(by, g, opt) {
   const mine = inGroup(by, g.id);
   if (mine.length === 1) go('skill', mine[0].id, { ...opt, focus: true }); else go(by, g.id, opt);
 }
-
-function groupKey(by, g) {
-  const mine = inGroup(by, g.id), have = mine.filter((s) => s.installed);
-  return { id: `g:${by}:${g.id}`, kind: 'group', group: g, label: g.name, note: g.desc, count: `${mine.length}개`, total: mine.length, skills: mine.map((s) => s.id),
-    names: (have.length ? have : mine).map(nameOf), say: `${g.name}. ${g.desc}. ${countText(mine)}`, press: () => openGroup(by, g, { from: `g:${by}:${g.id}` }) };
+function cartridge(by, g) {
+  const mine = inGroup(by, g.id);
+  return { id: `g:${by}:${g.id}`, name: g.name, color: colorOf(g), seed: g.id, line: g.desc, count: `스킬 ${countText(mine)}`, go: mine.length === 1 ? '열기' : '꽂기', total: mine.length, skills: mine.map((s) => `s:${s.id}`), say: `${g.name}. ${g.desc}. ${countText(mine)}`, tip: [g.name, countText(mine), g.desc], press: () => openGroup(by, g) };
 }
 
-/** 지금 판을 그리는 함수를 만든다. 창 크기가 바뀌면 keyboard.js 가 같은 함수를 새 크기로 다시 부른다. */
-function boardMaker({ kind, id, group, skill, part }) {
-  if (skill) return (room) => ({ ...skillBoard({ hero: heroKey(skill), parts: partKeys(skill, part), extras: extraKeys(skill, part) }, room), title: `${nameOf(skill)} 조작판`, color: groupColors(LOOKS[look], useOf(skill)).well });
-  if (group) {
-    const mine = inGroup(kind, id).map((s) => skillKey(s, 'skill'));
-    return (room) => ({ ...groupBoard({ have: mine.filter((k) => !k.low), rest: mine.filter((k) => k.low) }, room), title: `${group.name}에 든 스킬`, color: groupColors(LOOKS[look], group).well });
-  }
-  if (kind === 'every') {
-    const groups = groupsOf(grouping).map((g) => ({ name: g.name, items: inGroup(grouping, g.id).map((s) => skillKey(s, 'mini')) })).filter((g) => g.items.length);
-    return (room) => ({ ...everyBoard(groups, room), title: '모든 스킬' });
-  }
-  const groups = groupsOf(grouping).map((g) => groupKey(grouping, g)), mine = pins.map(byId).filter(Boolean).map((s) => skillKey(s, 'mini'));
-  const total = { id: 'every', kind: 'space', label: '모든 스킬 한눈에 보기', count: `${data.skills.length}개`, say: `모든 스킬 한눈에 보기. ${data.skills.length}개`, press: () => go('every', '', { from: 'every' }) };
-  return (room) => ({ ...homeBoard({ groups, mine, total }, room), title: '스킬 묶음' });
-}
-
-/** 스킬에 그 내용이 있을 때만 기능 키를 놓는다 */
+/** 스킬에 그 내용이 있을 때만 보여 준다 */
 const partsOf = (s) => Object.keys(PARTS).filter((p) => (p === 'how' ? s.steps.length : p === 'next' ? s.next.length : true));
 const firstWords = (s) => (s.installed ? `/${s.call}` : s.install);
 
-function heroKey(s) {
-  const text = firstWords(s);
-  return { ...skillKey(s, 'hero'), note: s.one, low: false, still: !text, hint: text && (s.installed ? `누르면 ${text} 복사` : '누르면 설치 명령 복사'), hintShort: '누르면 부르는 이름 복사',
-    say: s.installed ? `${nameOf(s)}. 누르면 ${text} 를 복사해요` : `${nameOf(s)}. 누르면 설치 명령을 복사해요`, press: () => copyText(text, s.installed ? 'Claude' : '터미널') };
+/** 게임기에서 어느 화면에서나 같은 일을 하는 단추 */
+const SYS = { x: { label: '스킬 찾기', press: () => openAsk() }, y: { label: '목록으로 보기', press: () => { setView('list'); apply(); } }, home: { label: '첫 화면으로', press: () => go('all') }, shot: { label: '설정', press: () => $('#look').showModal() } };
+/** 상자 안에서 옆에 있는 카트리지 */
+const beside_ = (by, id, k) => { const list = groupsOf(by).filter((g) => inGroup(by, g.id).length), g = list[(list.findIndex((x) => x.id === id) + k + list.length) % list.length]; return { label: `${k < 0 ? '앞' : '다음'} 카트리지. ${g.name}`, press: () => openGroup(by, g, { focusKey: !!document.activeElement?.closest?.('.scene-keys') }) }; };
+
+/** 지금 주소에서 게임기에 무엇을 보여 줄지 */
+function viewOf({ kind, id, group, skill, part }) {
+  const v = { level: 'home', sys: SYS, carts: groupsOf(grouping).filter((g) => inGroup(grouping, g.id).length).map((g) => cartridge(grouping, g)), pins: pins.map(byId).filter(Boolean).map((s) => chip(s)), cart: null,
+    every: { text: `모든 스킬 ${data.skills.length}개`, say: `모든 스킬 한눈에 보기. ${data.skills.length}개`, press: () => go('every') } };
+  if (kind === 'every') return { ...v, level: 'every', sections: groupsOf(grouping).map((g) => ({ name: g.name, items: inGroup(grouping, g.id).map((s) => chip(s, grouping)) })).filter((g) => g.items.length) };
+  if (group) return { ...v, level: 'group', cart: `g:${kind}:${id}`, stages: inGroup(kind, id).map((s) => chip(s, kind)), keys: { l: beside_(kind, id, -1), r: beside_(kind, id, 1) },
+    hints: (tall) => [[tall ? '선택' : 'L R', '다른 카트리지', 'r'], ['B', '뒤로', 'b'], ['A', '열기', 'a']] };
+  if (!skill) return v;
+  const mine = inGroup(grouping, grouping === 'use' ? skill.system : skill.collection), order = partsOf(skill), turn = (k) => showPart(skill, order[(order.indexOf(part) + k + order.length) % order.length]), text = firstWords(skill), story = part === 'use' || part === 'how', home = collectionOf(skill.collection);
+  const toStep = (i) => { if (part !== 'how') showPart(skill, 'how'); step(i, true); }, acts = skillActs(skill), main = story ? text && '복사' : part === 'info' && acts.length ? acts[0].label : '';
+  return { ...v, level: 'skill', cart: `g:${grouping}:${grouping === 'use' ? skill.system : skill.collection}`, at: mine.indexOf(skill), part, order,
+    skill: { id: skill.id, name: nameOf(skill), color: colorOf(useOf(skill)), low: !skill.installed, line: koOf(skill), steps: skill.steps.map(([t]) => t), list: skill.next.map(byId).filter(Boolean).map((s) => chip(s)), acts,
+      facts: [['기능', useOf(skill).name], ['모음집', home.name], skill.size && ['지침서', length(skill.size)], skill.files ? ['파일', `${skill.files}개`] : ['상태', skill.installed ? '설치함' : '설치 전']].filter(Boolean) },
+    hints: (tall) => [[tall ? '선택' : 'L R', '다른 내용', 'r'], ['B', '뒤로', 'b'], main && ['A', main, 'a']].filter(Boolean),
+    keys: { l: () => turn(-1), r: () => turn(1), step: toStep, start: () => { if (!skill.steps.length) return; if (part !== 'how') showPart(skill, 'how'); togglePlay(); },
+      a: story ? { label: text ? `${text} 복사` : '복사할 것이 없어요', press: () => text && copyText(text, skill.installed ? 'Claude' : '터미널') } : part === 'info' && acts.length ? { label: acts[0].label, press: acts[0].press } : { label: '다른 내용', press: () => turn(1) },
+      pad: (d) => { const k = d === 'right' || d === 'up' ? 1 : -1; if (!story || !skill.steps.length) { if (d === 'left' || d === 'right') turn(k); } else toStep(part === 'how' ? Math.min(Math.max(stepAt + k, 0), skill.steps.length - 1) : 0); } } };
 }
-const partKeys = (s, part) => partsOf(s).map((p) => ({ id: `p:${p}`, kind: 'part', label: PARTS[p], on: p === part,
-  note: p === 'how' ? `${s.steps.length}단계` : p === 'next' ? `${s.next.length}개` : p === 'use' ? (s.installed ? (s.typed ? '직접 입력' : '말로 켜기') : '설치 전') : s.size ? '출처와 원문' : '출처', press: () => go('skill', s.id, { part: p, swap: true }) }));
-function extraKeys(s, part) {
-  if (part === 'how') return s.steps.map(([t], i) => ({ id: `t:${i}`, kind: 'step', num: i + 1, label: t, say: `${i + 1}단계. ${t}`, press: () => step(i, true) }));
-  if (part === 'next') return s.next.map((id) => ({ ...skillKey(byId(id), 'next'), note: koOf(byId(id)) || byId(id).one }));
-  const act = (id, label, note, press) => ({ id: `a:${id}`, kind: 'act', label, note, say: `${label}. ${note}`, press });
-  if (part === 'info') {
-    const home = collectionOf(s.collection), open = (url) => window.open(url, '_blank', 'noopener');
-    return [s.path ? act('source', '지침서 원문 보기', s.size ? length(s.size) : '', () => showSource(s)) : s.page && act('source', '지침서 원문 보기', 'GitHub에서 열려요', () => open(s.page)),
-      home.url && act('repo', '저장소 열기', home.repo, () => open(home.url))].filter(Boolean);
-  }
-  return s.typed ? [] : s.say.map((t, i) => act(`say${i}`, t, '누르면 복사', () => copyText(t)));
+const showPart = (s, p) => go('skill', s.id, { part: p, swap: true });
+function skillActs(s) {
+  const home = collectionOf(s.collection), open = (url) => window.open(url, '_blank', 'noopener');
+  return [s.path ? { id: 'a:source', label: '원문 보기', press: () => showSource(s) } : s.page && { id: 'a:source', label: '원문 보기', press: () => open(s.page) }, home.url && { id: 'a:repo', label: '저장소 열기', press: () => open(home.url) }].filter(Boolean);
 }
 
-/** 키마다 누르면 할 일(press)을 들고 있다. 돌아갈 초점은 keyboard.js 가 기억하므로 opener 는 비운다 */
-function onKey(key) { opener = null; key.press(); }
-
-/** 이름만 적힌 키에 마우스를 올리면 한 줄 설명을 띄운다 */
-function onTip(key, button) {
-  const tip = $('#tip');
-  if (!key || key.kind !== 'mini') { tip.hidden = true; return; }
-  tip.replaceChildren(h('b', {}, key.label), key.sub && h('strong', {}, key.sub), h('span', {}, key.note)); tip.hidden = false;
-  const r = button.getBoundingClientRect(), w = tip.offsetWidth, t = tip.offsetHeight;
-  tip.style.transform = `translate(${Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2))}px, ${r.top - t - 10 < 60 ? r.bottom + 10 : r.top - t - 10}px)`;
+/** 카트리지나 카드에 마우스를 올리면 한 줄 설명을 띄운다 */
+function onTip(item, r) {
+  const tip = $('#tip'); if (!item) { tip.hidden = true; return; }
+  const [name, sub, note] = item.tip; tip.replaceChildren(h('b', {}, name), sub && h('strong', {}, sub), h('span', {}, note)); tip.hidden = false;
+  const w = tip.offsetWidth, t = tip.offsetHeight; tip.style.transform = `translate(${Math.max(12, Math.min(innerWidth - w - 12, (r.l + r.r) / 2 - w / 2))}px, ${r.t - t - 10 < 60 ? r.b + 10 : r.t - t - 10}px)`;
 }
 
 // ---------------------------------------------------------------- 지금 위치, 옆 묶음, 목록
 
-/** 처음 > Superpowers > brainstorming. 지금 어디인지 늘 보이고, 누르면 그 단계로 돌아간다 */
+/** Superpowers > brainstorming. 지금 어디인지 늘 보이고, 누르면 그 단계로 돌아간다 */
 function drawCrumbs({ kind, id, group, skill }) {
   const nav = $('#crumbs'), list = document.body.dataset.view === 'list', up = trail.kind === 'every' ? '모든 스킬' : groupsOf(trail.kind === 'from' ? 'from' : 'use').find((g) => g.id === trail.id)?.name;
   nav.hidden = kind === 'all';
   if (nav.hidden) return;
-  const items = [h('button', { type: 'button', onclick: () => go('all', '', { focusKey: true }) }, '처음'),
-    skill && up && !list && h('button', { type: 'button', onclick: () => go(trail.kind, trail.id, { focusKey: true }) }, up),
+  const items = [skill && up && !list && h('button', { type: 'button', onclick: () => go(trail.kind, trail.id, { focusKey: true }) }, up),
     h('span', { 'aria-current': 'page' }, skill ? nameOf(skill) : group ? group.name : '모든 스킬')].filter(Boolean);
   nav.replaceChildren(h('button', { type: 'button', class: 'up t-press', 'aria-label': '한 단계 뒤로', onclick: back }, icon(ICONS.back), h('span', {}, '뒤로')), h('ol', {}, items.map((x) => h('li', {}, x))));
 }
 
-/** 옆 묶음으로 바로 건너가는 줄. 목록에서는 그 묶음이 있는 곳으로 내려간다 */
+/** 목록에서 그 묶음이 있는 곳으로 내려가는 줄 */
 function drawIndex() {
-  const have = data.skills.filter((s) => s.installed).length, rest = data.skills.length - have;
-  swapText($('#count'), `설치한 스킬 ${have}개` + (rest ? `, 더 설치할 수 있는 스킬 ${rest}개` : ''));
-  const jump = (g) => (document.body.dataset.view === 'list' ? document.querySelector(`[data-section="${g.id}"]`)?.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }) : openGroup(grouping, g));
-  $('#index').replaceChildren(...groupsOf(grouping).map((g) => h('button', { type: 'button', class: 't-press', 'data-group-id': g.id, onclick: () => jump(g) }, dot(dotColor(g)), h('span', {}, g.name), h('em', {}, String(inGroup(grouping, g.id).length)))),
-    h('button', { type: 'button', class: 't-press all', 'data-group-id': '', onclick: () => go('every') }, h('span', {}, '모든 스킬'), h('em', {}, String(data.skills.length))));
+  const jump = (g) => document.querySelector(`[data-section="${g.id}"]`)?.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
+  $('#index').replaceChildren(...groupsOf(grouping).map((g) => h('button', { type: 'button', class: 't-press', 'data-group-id': g.id, onclick: () => jump(g) }, dot(dotColor(g)), h('span', {}, g.name), h('em', {}, String(inGroup(grouping, g.id).length)))));
 }
-const dotColor = (g) => { const c = groupColors(LOOKS[look], g); return look === 'candy' ? c.cap : c.ink; };
+const dotColor = (g) => colorOf(g);
 
 function markIndex({ kind, id, skill }) {
   for (const b of document.querySelectorAll('[data-group-id]')) {
@@ -291,7 +280,7 @@ function markIndex({ kind, id, skill }) {
   for (const b of document.querySelectorAll('[data-skill]')) mark(b, b.dataset.skill === skill?.id);
 }
 
-/** 모음집별, 기능별. 키보드와 목록이 같은 기준을 쓴다 */
+/** 모음집별, 기능별. 게임기와 목록이 같은 기준을 쓴다 */
 function setGrouping(by, redraw = true) {
   const changed = grouping !== by;
   grouping = by;
@@ -299,7 +288,7 @@ function setGrouping(by, redraw = true) {
   for (const b of document.querySelectorAll('[data-group]')) b.setAttribute('aria-pressed', String(b.dataset.group === by));
   if (changed) { drawIndex(); drawList(redraw); }
   if (!changed || !redraw) return;
-  if (here().group) go('all'); else apply();             // 묶음 안에 있다가 기준을 바꾸면 첫 판부터 다시 고른다
+  if (here().group) go('all'); else apply();             // 묶음 안에 있다가 기준을 바꾸면 첫 화면부터 다시 고른다
 }
 
 function drawList(animate = false) {
@@ -315,7 +304,7 @@ function drawList(animate = false) {
 
 function pick(id, from) {
   opener = from ?? null;
-  go('skill', id, { from: `s:${id}`, focus: !!from });
+  go('skill', id, { focus: !!from });
 }
 
 let resting;
@@ -324,13 +313,14 @@ function setView(view) {
   document.body.dataset.view = view;
   $('#pages').dataset.page = list ? '2' : '1'; $('#list').inert = !list; $('#space').inert = list;
   clearTimeout(resting);
-  if (keyboard && !list) keyboard.active = true;
-  if (keyboard && list) resting = setTimeout(() => { keyboard.active = false; }, ms('--page-fade-dur') + 50);     // 다 사라진 뒤에 그리기를 쉰다
-  for (const b of document.querySelectorAll('[data-view-to]')) b.setAttribute('aria-pressed', String(b.dataset.viewTo === view));
+  if (game && !list) game.active = true;
+  if (game && list) resting = setTimeout(() => { game.active = false; }, ms('--page-fade-dur') + 50);     // 다 사라진 뒤에 그리기를 쉰다
+  for (const b of document.querySelectorAll('[data-view-to]')) b.hidden = b.dataset.viewTo === view;
   setInsets();
+  if (list) { const w = here(), at = w.skill ? `[data-skill="${CSS.escape(w.id)}"]` : w.group && `[data-section="${CSS.escape(w.id)}"]`; if (at) $('#list-body').querySelector(at)?.scrollIntoView({ block: w.skill ? 'center' : 'start' }); }   // 보고 있던 곳에서 이어 본다
 }
 
-// ---------------------------------------------------------------- 스킬 설명 창. 기능 키를 누르면 아래쪽 내용만 바뀐다
+// ---------------------------------------------------------------- 스킬 설명 창. 볼 내용을 바꾸면 아래쪽만 바뀐다
 
 const icon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); for (const x of [].concat(d)) { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', x); s.append(p); } return s; };
 const ICONS = { copy: ['M9 9h10v11H9z', 'M5 15V4h10'], check: ['M5 12.5l4.5 4.5L19 7.5'], close: ['M6 6l12 12M18 6L6 18'], play: ['M8 5.5v13l10-6.5z'], pause: ['M8.5 6v12M15.5 6v12'], out: ['M9 6h9v9', 'M18 6L7 17'], back: ['M14.5 6l-6 6 6 6'], pin: ['M5 4h14v11H5z', 'M8 20h8'] };
@@ -420,7 +410,7 @@ function openPanel(s, part, { focus = false } = {}) {
   }
   panel.inert = false; panel.dataset.open = 'true';
   markPin(s);
-  if (part === 'how' && !again) { step(0, false); onPlay(false); } else if (part !== 'how') keyboard?.setDown([]);
+  if (part === 'how' && !again) { step(0, false); onPlay(false); } else if (part !== 'how') game?.setDown([]);
   if (focus) panel.querySelector('h2').focus({ preventScroll: true });
 }
 
@@ -428,29 +418,29 @@ function closePanel() {
   const panel = $('#panel');
   if (panel.dataset.open !== 'true') return;
   const inside = panel.contains(document.activeElement);
-  stopPlay(); keyboard?.setDown([]);
+  stopPlay(); game?.setDown([]);
   panel.dataset.open = 'false'; panel.inert = true; current = null; steps = [];
   if (inside && opener?.isConnected && !opener.closest('[hidden]')) opener.focus({ preventScroll: true });
 }
 
-// 내 자리: 자주 쓰는 스킬은 첫 화면 맨 윗줄에 놓고 한 번에 연다
+// 내 자리: 자주 쓰는 스킬은 첫 화면의 게임기 위에 카드로 놓고 한 번에 연다
 function markPin(s) { const b = $('#panel .pin'), on = pins.includes(s.id); b.setAttribute('aria-pressed', String(on)); b.replaceChildren(icon(ICONS.pin), on ? '내 자리에서 빼기' : '내 자리에 놓기'); }
 function togglePin(s) {
   const on = pins.includes(s.id);
   if (!on && pins.filter(byId).length >= PINS) return toast(`내 자리에는 ${PINS}개까지 놓을 수 있어요. 안 쓰는 스킬을 먼저 빼 주세요.`);
   pins = on ? pins.filter((id) => id !== s.id) : [...pins, s.id];
   keep.set('pins', pins); markPin(s);
-  toast(on ? '내 자리에서 뺐어요.' : '첫 화면 맨 윗줄에 놓았어요.');
+  toast(on ? '내 자리에서 뺐어요.' : '첫 화면의 게임기 위에 놓았어요.');
 }
 
-// 일하는 순서를 한 단계씩 눌러 보여 준다. 3D 의 단계 키와 설명 창이 함께 움직인다
+// 일하는 순서를 한 단계씩 눌러 보여 준다. 게임 화면의 고양이와 설명 창이 함께 움직인다
 const HOLD = 1600;
 let playing = null, stepAt = 0;
 function step(i, byHand) {
   if (byHand) stopPlay();
   stepAt = i;
   steps.forEach((li, k) => { li.classList.toggle('on', k === i); li.classList.toggle('past', k < i); mark(li.firstChild, k === i); });
-  keyboard?.setDown([`t:${i}`]);
+  game?.setDown([`t:${i}`]);
   if (byHand || playing) steps[i]?.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
 }
 function onPlay(on) {
@@ -486,7 +476,7 @@ function drawGuide() {
     h('p', { class: 'quiet' }, '같은 GitHub 저장소에서 온 스킬끼리 한 모음집으로 묶었어요. Claude 앱과 Claude Code에 든 스킬은 저장소 기록이 없어서 따로 묶었어요.'),
     links(data.collections, 'collection', (g) => { setView('keys'); go('from', g.id); }),
     h('h3', {}, '무엇에 쓰나요'),
-    h('p', { class: 'quiet' }, '스킬 키의 색이 기능이에요. 위쪽에서 ‘기능별’을 누르면 이렇게 묶여요.'),
+    h('p', { class: 'quiet' }, '스테이지의 색이 기능이에요. 위쪽에서 ‘기능별’을 누르면 이렇게 묶여요.'),
     links(data.systems, 'system', (g) => { setView('keys'); go('use', g.id); }),
     h('h3', {}, '어떻게 켜나요'),
     rows([
@@ -495,11 +485,11 @@ function drawGuide() {
     ]),
     h('h3', {}, '스킬마다 무엇이 다른가요'),
     rows([
-      ['지침서 길이', null, '길수록 다루는 내용이 많고, 켤 때 Claude가 읽는 양도 늘어요. ‘스킬 정보’ 키를 누르면 나와요. Claude Code 내장 스킬은 길이를 알 수 없어요.'],
+      ['지침서 길이', null, '길수록 다루는 내용이 많고, 켤 때 Claude가 읽는 양도 늘어요. ‘스킬 정보’를 누르면 나와요. Claude Code 내장 스킬은 길이를 알 수 없어요.'],
       ['실행 프로그램', run.length, '글로 된 지침뿐 아니라 직접 돌리는 프로그램도 든 스킬이에요. 몇 개인지는 ‘스킬 정보’에 있어요.'],
     ]),
     ...(rest.length ? [h('h3', {}, '아직 설치하지 않은 스킬'),
-      h('p', { class: 'quiet' }, `설치한 스킬과 같은 저장소, 그리고 눈여겨보는 저장소에 ${rest.length}개가 더 있어요. 키가 낮고 색이 옅으며 "설치 전"이라고 적혀 있어요. 눌러 보면 무엇을 하는 스킬인지와 설치 방법이 나와요.`)] : []));
+      h('p', { class: 'quiet' }, `설치한 스킬과 같은 저장소, 그리고 눈여겨보는 저장소에 ${rest.length}개가 더 있어요. 색이 회색이고 자물쇠가 붙어 있어요. 눌러 보면 무엇을 하는 스킬인지와 설치 방법이 나와요.`)] : []));
 }
 
 // ---------------------------------------------------------------- 하고 싶은 일로 찾기
@@ -515,24 +505,31 @@ function byName(text) {
     .filter((x) => x.at < 99).sort((a, b) => a.at - b.at || b.s.installed - a.s.installed).slice(0, 4).map((x) => ({ id: x.s.id }));
 }
 
+/** 첫 화면 밖에서는 입력칸을 접어 두었다가 찾을 때만 꺼낸다 */
+function openAsk() {
+  const input = $('#ask-input'); game?.stage.hover(null); document.body.toggleAttribute('data-asking', true); input.focus(); input.select(); if (input.value.trim() && !resultsOpen) ask(input.value, false);
+}
+function closeAsk() { const input = $('#ask-input'), held = document.activeElement === input; document.body.toggleAttribute('data-asking', false); if (resultsOpen) hideResults(); if (held && (document.body.dataset.level !== 'home' || low.matches)) input.blur(); }
+
 /** 입력창 위로 자라나는 결과 상자 (menu dropdown). 이미 열려 있으면 높이만 이어서 바꾼다. */
 function showResults(...nodes) {
   const box = $('#results'), from = box.offsetHeight, was = resultsOpen;
-  clearTimeout(later.get(box)); box.hidden = false; box.style.height = ''; box.replaceChildren(...nodes);
+  clearTimeout(later.get(box)); box.hidden = false; $('#ask').classList.add('has-results'); box.style.height = ''; box.replaceChildren(...nodes);
   resultsOpen = true;
   if (was) return resizeFrom(box, from);
   box.classList.remove('is-closing'); reflow(box); box.classList.add('is-open');
 }
 function hideResults() {
   const box = $('#results');
-  asked++; keyboard?.setHits(null);
+  asked++; game?.setHits(null); $('#ask').classList.remove('has-results');
   if (resultsOpen) {
     resultsOpen = false; box.style.height = ''; box.classList.remove('is-open'); box.classList.add('is-closing');
     after(box, ms('--dropdown-close-dur'), () => { box.hidden = true; box.classList.remove('is-closing'); box.replaceChildren(); });
   }
-  setInsets();
 }
 
+/** 찾은 스킬을 열면 입력칸을 비워 다음에 바로 쓸 수 있게 한다 */
+function found(id) { opener = null; $('#ask-input').value = ''; go('skill', id, { focus: true }); }
 async function ask(text, fire) {
   const turn = ++asked;
   if (!text.trim()) return hideResults();
@@ -545,16 +542,15 @@ async function ask(text, fire) {
   const named = byName(text);
   results = [...named, ...results.filter((r) => byId(r.id) && !(named.length && r.weak) && !named.some((n) => n.id === r.id))].slice(0, 5);
   const weak = results[0]?.weak;
-  keyboard?.setHits(results.map((r) => r.id));         // 맞는 스킬이 든 키가 솟아오른다
+  game?.setHits(results.map((r) => r.id));         // 맞는 스킬이 든 카트리지가 솟아오른다
   showResults(
     h('p', {}, !results.length ? '맞는 스킬을 찾지 못했어요. 스킬이 없어도 Claude에게 그냥 부탁하면 돼요.' : weak ? '딱 맞는 스킬은 없지만, 이런 스킬이 가까워요.' : named.length ? '이름이 맞는 스킬이 먼저 나와요.' : results.length > 1 ? '잘 맞는 순서예요.' : '이 스킬을 써 보세요.'),
     results.length ? h('ul', {}, results.map((r) => {
       const s = byId(r.id);
-      return h('li', {}, h('button', { type: 'button', 'data-skill': s.id, onclick: (e) => { opener = e.currentTarget; go('skill', s.id, { from: `s:${s.id}`, focus: true }); } },
+      return h('li', {}, h('button', { type: 'button', 'data-skill': s.id, onclick: () => found(s.id) },
         dot(dotColor(useOf(s))), h('strong', {}, nameOf(s), off(s)), h('span', {}, about(s))));
     })) : '');
-  if (fire && results.length && !weak && wide.matches) { opener = $('#ask-input'); go('skill', results[0].id, { from: `s:${results[0].id}` }); }
-  else setInsets();
+  if (fire && results.length && !weak && wide.matches) found(results[0].id);
 }
 
 // ---------------------------------------------------------------- 시작
@@ -569,7 +565,7 @@ async function load(first) {
   const seen = new Set(); twins = new Set();
   for (const s of data.skills) { if (seen.has(s.name)) twins.add(s.name); seen.add(s.name); }
   const size = (key) => (a, b) => data.skills.filter((s) => s[key] === b.id).length - data.skills.filter((s) => s[key] === a.id).length;
-  data.collections.sort(size('collection')); data.systems.sort(size('system'));      // 첫 판, 옆 줄, 목록이 모두 스킬이 많은 묶음부터
+  data.collections.sort(size('collection')); data.systems.sort(size('system'));      // 첫 화면, 옆 줄, 목록이 모두 스킬이 많은 묶음부터
   drawIndex(); drawList();
   const open = current?.id; current = null;             // 열려 있던 설명도 새 내용으로 다시 만든다
   apply();
@@ -583,20 +579,24 @@ function wire() {
   $('#look-open').addEventListener('click', () => $('#look').showModal());
   for (const b of document.querySelectorAll('[data-look-to]')) b.addEventListener('click', () => setLook(b.dataset.lookTo));
   $('#still').addEventListener('change', (e) => setStill(e.target.checked));
-  $('#guide-open').addEventListener('click', () => { drawGuide(); $('#guide').showModal(); $('#guide').scrollTop = 0; });
+  $('#sound').addEventListener('change', (e) => setSound(e.target.checked));
+  $('#guide-open').addEventListener('click', () => { $('#look').close(); drawGuide(); $('#guide').showModal(); $('#guide').scrollTop = 0; });
   for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
-  for (const b of document.querySelectorAll('[data-view-to]')) b.addEventListener('click', () => { setView(b.dataset.viewTo); apply(); });
+  for (const b of document.querySelectorAll('[data-view-to]')) b.addEventListener('click', () => { const keys = b.matches(':focus-visible'); setView(b.dataset.viewTo); apply(); if (keys) document.querySelector(`[data-view-to='${b.dataset.viewTo === 'list' ? 'keys' : 'list'}']`).focus(); });
   const input = $('#ask-input');
   $('#ask').addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(typing); ask(input.value, true); });
+  input.addEventListener('blur', () => setTimeout(() => { if (!input.value.trim() && !$('#ask').contains(document.activeElement)) document.body.toggleAttribute('data-asking', false); }, 0));
+  $('#find-open').addEventListener('click', openAsk);
+  $('#space').addEventListener('pointerdown', () => { if (document.body.hasAttribute('data-asking')) closeAsk(); });
   input.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => ask(input.value, false), 220); });
-  for (const b of document.querySelectorAll('#samples button')) b.addEventListener('click', () => { input.value = b.textContent; ask(input.value, true); });
-  addEventListener('hashchange', apply);
+  for (const b of document.querySelectorAll('#samples button')) { b.addEventListener('pointerdown', (e) => e.preventDefault()); b.addEventListener('mousedown', (e) => e.preventDefault()); b.addEventListener('click', () => { input.value = b.textContent; input.focus(); ask(input.value, false); }); }
+  addEventListener('hashchange', () => { if (document.body.dataset.view !== 'list') closeAsk(); apply(); });
   addEventListener('keydown', (e) => {
     if (document.querySelector('dialog[open]') || e.isComposing) return;
-    if (e.key === 'Escape') { if (resultsOpen && document.activeElement === input) hideResults(); else back(); }
-    if (e.key === '/' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { e.preventDefault(); input.focus(); input.select(); }
+    if (e.key === 'Escape') { if (resultsOpen || document.body.hasAttribute('data-asking')) { const inside = $('#ask').contains(document.activeElement); closeAsk(); if (inside) input.blur(); } else back(); }
+    if (e.key === '/' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) { e.preventDefault(); openAsk(); }
   });
-  new ResizeObserver(() => { setInsets(); keyboard?.resize(); }).observe($('#space'));
+  new ResizeObserver(() => { setInsets(); game?.resize(); }).observe($('#space'));
   document.addEventListener('touchstart', () => {}, { passive: true });       // iOS 에서 누름 효과가 보이게 한다
   let checked = Date.now();
   addEventListener('focus', () => { if (Date.now() - checked > 3000) { checked = Date.now(); load(false).catch(() => {}); } });
@@ -612,33 +612,35 @@ function setLook(name, remember = true) {
   if (!data.skills.length) return;
   drawIndex(); drawList(); markIndex(here());
   if (current) $('#panel').style.setProperty('--c', dotColor(useOf(current)));
-  keyboard?.setLook(look);
+  game?.setLook(LOOKS[look]);
 }
 function setStill(on, remember = true) {
   calm.still = on; $('#still').checked = on; document.body.classList.toggle('still-mode', on);
-  if (keyboard) { keyboard.calm = calm.matches; keyboard.wake(); }
+  if (game) { game.calm = calm.matches; game.wake(); }
   if (remember) keep.set('calm', on);
 }
 
-function startKeys() {
+function setSound(on, remember = true) { sound.on = on; $('#sound').checked = on; if (remember) keep.set('sound', on); }
+
+function startGame() {
   try {
-    keyboard = new Keyboard($('#space'), { onKey, onTip }, window.__keyboardEnv);      // 뒤의 값은 시험할 때만 있다
-    window.__keyboard = keyboard;
-    keyboard.setLook(look); keyboard.resize();
+    game = new Game($('#space'), { onTip, back }); window.__game = game;
+    game.setLook(LOOKS[look]); game.resize();
   } catch (e) {
     console.error(e);
-    keyboard = null; document.body.classList.add('no-3d'); setView('list');
+    game = null; document.body.classList.add('no-3d'); setView('list');
     toast('이 브라우저에서는 3D를 켤 수 없어서 목록으로 보여 드려요.');
   }
 }
 
 wire();
 setLook(keep.get('look', 'candy'), false);
-startKeys();
+startGame();
+setSound(keep.get('sound', false) === true, false);
 setStill(calm.still, false);
 reduced.addEventListener('change', () => setStill(calm.still, false));
 for (const b of document.querySelectorAll('[data-group]')) b.setAttribute('aria-pressed', String(b.dataset.group === grouping));
 $('#boot').remove();
-// 키에 새기는 글자는 그림으로 굳기 때문에 글꼴이 준비된 다음에 그린다. 글꼴이 늦으면 2초만 기다린다
+// 카트리지에 붙는 글자는 그림으로 굳기 때문에 글꼴이 준비된 다음에 그린다. 글꼴이 늦으면 2초만 기다린다
 Promise.race([document.fonts?.load('700 20px Pretendard', '가나다 Claude'), new Promise((r) => setTimeout(r, 2000))]).catch(() => {})
-  .then(() => load(true)).catch((e) => { console.error(e); $('#count').textContent = ''; toast('스킬을 불러오지 못했어요. 터미널에서 python3 main.py를 켜고 새로고침해 주세요.', true); });
+  .then(() => load(true)).catch((e) => { console.error(e); toast('스킬을 불러오지 못했어요. 터미널에서 python3 main.py를 켜고 새로고침해 주세요.', true); });
