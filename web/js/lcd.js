@@ -1,8 +1,8 @@
 // 게임 화면(액정). 이 사이트에서 가장 눈에 띄는 곳이다. 고른 카트리지의 색이 화면을 가득 채우고, 누를 수 있는 것만 하얀 칸으로 놓인다.
 // 장면 하나는 { draw(g), spots } 로 되어 있다. spots 는 화면 속에서 누를 수 있는 곳이고, 길이 단위는 액정의 점이다.
-import { THREE, fit, mix, paint, round, tone, write } from './forms.js';
+import { THREE, fit, flow, mix, paint, round, tone, write } from './forms.js';
 import { buddy, cat, stamp } from './pixels.js';
-import { FOOT, HEAD, mapLayout, stepLayout } from './layout.js';
+import { FOOT, HEAD, mapLayout, noteRoom, stepLayout } from './layout.js';
 import { fieldOf } from './palette.js';
 
 const P = 4, RED = '#e4002b';          // P 는 도트 그림의 점 하나가 차지하는 액정 점의 수
@@ -61,36 +61,48 @@ export function cover(L, name, color, seed, line) {
 /** 전원을 켰을 때 */
 export const logo = (L) => (t) => ({ draw(g) { const k = Math.min(t * 1.25, 1), y = mix(-60, L.H * .3, k); fill(g, L, RED); dots(g, (q) => cat(q, L.W / 2 / P, y / P, { k: 2 })); write(g, '스킬컬렉션', { x: 0, y: y + 14, w: L.W, h: 90, size: 66, weight: 850, color: '#ffffff', align: 'center', lines: 1 }); } });
 
-/** 첫 화면: 고른 카트리지(또는 내 자리 카드)가 무엇인지 크게 보여 준다. item: { name, color, seed, line, count, go }
-    free 는 액정이 위에서부터 얼마나 보이는지 (아래는 창 밖이거나 입력칸이 덮는다). 조금만 보이면 한 줄로 줄인다 */
+/** 스킬 하나가 무슨 일을 하는지 적을 낱말. 한국어 이름은 굵게, 설명은 보통 굵기로 잇는다 */
+const story = (s) => [...(s.low ? [['설치 전.', 800]] : []), ...(s.short ? `${s.short}.`.split(' ').map((t) => [t, 800]) : []), ...s.line.split(/\s+/).map((t) => [t, 550])];
+/** 카트리지 안에 든 스킬의 이름을 들어가는 데까지 적고, 남으면 몇 개가 더 있는지 적는다. 이름은 가운데에서 자르지 않는다 */
+function inside(L, { count, names = [] }, o) {
+  const g = L.tex.ctx, all = names.length, put = (n) => flow(g, [[n ? `${count}:` : count, 750], ...names.slice(0, n).map((t, i) => [i < n - 1 ? `${t},` : t, 600]), ...(n < all ? [[`외 ${all - n}개`, 750]] : [])], o); let least = Math.min(1, all), most = all;
+  while (least < most) { const n = Math.ceil((least + most) / 2); if (put(n).cut) most = n - 1; else least = n; } const f = put(least); return f.cut && all && count !== `${all}개` ? inside(L, { count: `${all}개`, names }, o) : f;      // 앞말이 길어서 하나도 못 적으면 개수만 남긴다
+}
+/** 첫 화면: 고른 카트리지(또는 내 자리 카드)가 무엇이고 안에 어떤 스킬이 들었는지 보여 준다. item: { name, color, seed, line, count, names, go }
+    free 는 액정이 위에서부터 얼마나 보이는지 (아래는 창 밖이거나 입력칸이 덮는다). 조금만 보이면 설명을 빼고 이름부터 보여 준다 */
 export function preview(L, { item, every, free = 1, hot }) {
-  const { W, tall: T } = L, A = L.H * free, u = fieldOf(item.color, L.dark), big = A >= 320, go = [], say = { weight: 600, color: u.text, v: 'top' }, title = { weight: 850, color: u.text, lines: 1, lead: 1.1, v: 'top' }; let show;
+  const { W, tall: T } = L, A = L.H * free, u = fieldOf(item.color, L.dark), big = A >= 320, go = [], say = { weight: 600, color: u.text, v: 'top' }, title = { weight: 850, color: u.text, lines: 1, lead: 1.1, v: 'top' }, high = (text, o) => { const f = fit(L.tex.ctx, text, o); return f.rows.length * f.s * o.lead; }; let show;
   if (big) {
-    const m = T ? 44 : 64, H = Math.min(A, T ? 600 : 500), y0 = (A - H) / 2, h = T ? 78 : 74, y = y0 + H - h - (T ? 34 : 44), gw = T ? 220 : 200, px = Math.floor(Math.min(T ? 14 : 24, (y - y0 - (T ? 150 : -40)) / 12)), fx = W - m - px * 8.5, tw = fx - px * 9 - m;
-    go.push({ id: 'go', text: item.go, x: m, y, w: gw, h }, { id: 'every', text: every, x: m + gw + 20, y, w: T ? W - m * 2 - gw - 20 : 340, h });
-    const o = even(L, item.line, { ...say, x: m, w: tw, h: 150, size: 38, min: 26, lines: 3, lead: 1.3 });
-    show = (g) => { const name = write(g, item.name, { ...title, x: m, y: y0 + (T ? 26 : 34), w: T ? W - m * 2 : tw, h: 120, size: T ? 84 : 100, min: 48 }), line = write(g, item.line, { ...o, y: name.bottom + 14 }); write(g, item.count, { ...say, x: m, y: line.bottom + 12, w: tw, h: 40, size: 31, min: 22, color: u.soft, lines: 1 }); friend(g, L, fx, y - (T ? 26 : -px * .5), px, item.seed, item.color); };
+    // 단추를 바닥에 놓고, 이름 목록이 두 줄은 들어가도록 제목을 줄인다
+    const m = T ? 44 : 64, H = Math.min(A, T ? 600 : 500), y0 = (A - H) / 2, h = T ? 78 : 74, y = y0 + H - h - 24, gw = T ? 220 : 200, top = y0 + (T ? 26 : 30), step = 28 * 1.24, slim = H < 420; go.push({ id: 'go', text: item.go, x: m, y, w: gw, h }, { id: 'every', text: every, x: m + gw + 20, y, w: T ? W - m * 2 - gw - 20 : 340, h });
+    const end = y - 14, full = { ...title, x: m, y: top, w: W - m * 2, h: 120, size: T ? (slim ? 62 : 84) : slim ? 78 : 100, min: 44 }, px = Math.floor(T ? Math.min(14, (end - step * (slim ? 1 : 2) - 20 - top - high(item.name, full)) / 11.5) : Math.min(W < 900 ? 6 : W < 1200 ? 15 : 24, (y - y0 + 40) / 12)), fx = W - m - px * 8.5, tw = fx - px * 9 - m, name = T ? full : { ...full, w: tw }, y2 = top + high(item.name, name) + 12;
+    // 가로에서는 설명 아래에 이름을 잇고, 폭이 좁은 세로에서는 설명과 그림 아래에 이름을 폭 가득 적는다
+    const o = even(L, item.line, { ...say, x: m, w: tw, h: Math.max(44, end - y2 - step * (slim ? 1 : 2)), size: 38, min: 26, lines: slim ? 2 : 3, lead: 1.24 }), y3 = y2 + high(item.line, o) + 10, list = inside(L, item, { w: T ? W - m * 2 : tw, size: 28, min: T ? 24 : W < 900 ? 21 : W < 1200 ? 22 : 25, lines: Math.max(1, Math.min(T ? (slim ? 1 : 2) : 5, Math.floor((end - y3) / step))) }), ly = T ? end - list.h : y3;
+    show = (g) => { write(g, item.name, name); write(g, item.line, { ...o, y: y2 }); list.draw(g, m, ly, u.text); friend(g, L, fx, T ? ly - 14 : y + px * .5, px, item.seed, item.color); };
   } else {
-    // 자리가 남는 만큼 글자와 그림을 함께 키운다
-    const brief = item.short ?? item.line, k = Math.min(1.6, Math.max(1, A / (T ? 190 : 150))), bw = T ? 158 : 176 * Math.min(k, 1.3), bh = Math.min(66 * Math.min(k, 1.2), A - 36), px = Math.round(Math.max(5, Math.min(T ? 10 : 12 * k, Math.floor((A - 26) / 12)))), x = 54 + px * 18, all = W - 30 - x, w = all - bw - 16;
-    // 세로 게임기는 폭이 좁아서 이름이 단추 위까지 넓게 놓인다
-    const o = even(L, brief, { ...say, x, w, h: 64 * k, size: 29 * k, min: T ? 21 : 23, lines: T ? 3 : 2, lead: 1.18 }), low = o.rows * 34 * k, top = (A - 50 * k - low) / 2;
-    go.push({ id: 'every', text: every.replace(/ \d.*$/, ''), x: W - bw - 24, y: T ? top + 50 * k + (low - bh) / 2 + 4 : (A - bh) / 2, w: bw, h: bh });
-    show = (g) => { friend(g, L, 34 + px * 9, A / 2 + px * 5, px, item.seed, item.color); write(g, item.name, { ...title, x, y: top, w: T ? all : w, h: 48 * k, size: 40 * k, min: 26 }); write(g, brief, { ...o, y: top + 50 * k }); };
+    // 자리가 남는 만큼 글자와 그림을 함께 키운다. 폭이 좁으면 단추를 이름 옆에 두어 목록이 폭을 다 쓰게 한다
+    const narrow = T || W < 1200, k = Math.min(1.35, Math.max(.8, A / 150)), bw = narrow ? 158 : 176 * Math.max(k, 1), px = Math.round(Math.max(5, Math.min(T ? 10 : W < 900 ? 8 : 12 * k, Math.floor((A - 26) / 12)))), th = 46 * k, step = 27 * 1.24, room = A - 12 - th, tiny = room < step && item.names, x = tiny ? 34 : 54 + px * 18, all = W - 30 - x, w = all - bw - 16;      // tiny: 한 줄밖에 없으면 그림을 빼고 이름 뒤에 바로 이어 적는다
+    const o = { ...say, x, w: narrow ? all : w, h: 40 * k, size: Math.min(34, 29 * k), min: 21, lines: 1, lead: 1.24 }, told = room >= 36 * k + step * 2 && item.names, fitted = (o) => (item.names ? inside(L, tiny ? { ...item, count: item.name } : item, o) : flow(L.tex.ctx, story(item), o)), list = fitted({ w: narrow && !tiny ? all : w, size: tiny ? 24 : 27, min: tiny || W < 900 ? 20 : 24, lines: Math.max(1, Math.min(4, Math.floor((tiny ? A - 8 : room - (told ? 36 * k : 0)) / (tiny ? 30 : step)))) });
+    const top = (A - (tiny ? 0 : th) - (told ? 36 * k : 0) - list.h) / 2, bh = tiny ? Math.min(40, A - 8) : narrow ? th : Math.min(66 * Math.min(k, 1.2), A - 36); go.push({ id: 'every', text: every.replace(/ \d.*$/, ''), x: W - bw - 24, y: narrow && !tiny ? top - 3 : (A - bh) / 2, w: bw, h: bh });
+    show = (g) => { if (!tiny) friend(g, L, 34 + px * 9, A / 2 + px * 5, px, item.seed, item.color); if (!tiny) write(g, item.name, { ...title, x, y: top, w, h: th, size: 40 * k, min: 24 }); if (told) write(g, item.line, { ...o, y: top + th }); list.draw(g, x, top + (tiny ? 0 : th) + (told ? 36 * k : 0), u.text); };
   }
   return { spots: go, draw(g) { fill(g, L, u.bg); show(g); for (const s of go) button(g, u, s, { on: hot.id === s.id, main: s.id === 'go', size: big ? 34 : 30 }); } };
 }
 
-/** 모음집. list: [{ id, name, color, low }]. 이름의 크기는 한 카트리지 안에서 모두 같다 */
+/** 모음집. list: [{ id, name, color, low, short, line }]. 이름의 크기는 한 카트리지 안에서 모두 같다.
+    아래에는 지금 고른 스킬이 무슨 일을 하는지 적는다. 마우스나 탭 키로 가리키는 것이 있으면 그것, 없으면 고양이가 선 것이다 */
 export function world(L, { name, color, list, hint, hot, hits }) {
   const lay = mapLayout(list.length, L), T = lay.tiles, u = fieldOf(color, L.dark), feet = foot(L, hint), S = { lay, pos: 0, at: { x: T[0].x, y: T[0].y, up: 0, step: 0, left: false }, roll: 0, max: Math.max(0, lay.h - L.H), list };
   const text = { w: lay.tw - 40, h: lay.th - 6, size: lay.tw < 190 ? 27 : 33, min: 18, weight: 700, lines: 3, lead: 1.08 }, same = Math.min(...list.map((s) => fit(L.tex.ctx, s.name, text).s));
+  const own = noteRoom(L), box = own ? { x: 34, y: L.H - FOOT - own, w: L.W - 68, h: own, size: L.tall ? 29 : 26, lines: own > 60 ? 2 : 1 } : { x: 34, y: L.H - FOOT - 8, w: Math.min(...feet.map((s) => s.x)) - 54, h: FOOT + 4, size: 25, lines: 2 }, notes = new Map();
+  const note = (s) => { if (!notes.has(s.id)) notes.set(s.id, flow(L.tex.ctx, story(s), { ...box, min: 21 })); return notes.get(s.id); };
   S.clampRoll = (v) => Math.min(S.max, Math.max(0, v)); S.follow = (y) => S.clampRoll(y - L.H * .56);
   Object.defineProperty(S, 'spots', { get: () => [...feet, ...T.map((t, i) => ({ id: list[i].id, i, x: t.x - lay.tw / 2, y: t.y - lay.th / 2 - S.roll, w: lay.tw, h: lay.th + 6 }))] });
   S.draw = (g) => {
     fill(g, L, u.bg); g.save(); g.translate(0, -Math.round(S.roll)); g.strokeStyle = u.deep; g.lineWidth = 22; g.lineJoin = g.lineCap = 'round'; g.beginPath(); T.forEach((t, i) => (i ? g.lineTo(t.x, t.y) : g.moveTo(t.x, t.y))); g.stroke();
     T.forEach((t, i) => { const s = list[i], x = t.x - lay.tw / 2, y = t.y - lay.th / 2; if (y - S.roll > L.H || y - S.roll < -lay.th - 20) return; tile(g, x, y, lay.tw, lay.th, s.low ? u.off : u.card, { edge: !s.low && s.color, on: (hot.id === s.id || i === S.pos || hits?.has(s.id)) && u.text }); write(g, s.name, { ...text, x: x + 27, y: y + 3, size: same, color: u.text }); if (s.low) dots(g, (q) => stamp(q, 'lock', (x + lay.tw - 10) / P, (y + 16) / P)); });
     dots(g, (q) => cat(q, S.at.x / P, (S.at.y - lay.th / 2 - (S.at.up || 0)) / P, S.at)); g.restore(); frame(g, L, u, name, `${S.pos + 1} / ${list.length}`, feet);
+    const n = note(list.find((s) => s.id === hot.id) ?? list[S.pos]); g.fillStyle = u.bg; g.fillRect(0, box.y, own ? L.W : box.x + box.w + 12, box.h); if (own) { g.fillStyle = u.line; g.fillRect(34, box.y, L.W - 68, 2); } n.draw(g, box.x, box.y + (box.h - n.h) / 2, u.text);
   };
   return S;
 }

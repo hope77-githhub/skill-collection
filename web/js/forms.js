@@ -150,6 +150,18 @@ export function write(g, text, o) {
   g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; const ax = align === 'center' ? x + w / 2 : align === 'right' ? x + w : x;
   rows.forEach((r, i) => g.fillText(r.trim(), ax, top + (i + .54) * s * lead)); return { rows: rows.length, size: s, bottom: top + all, width: Math.max(...rows.map((r) => g.measureText(r.trim()).width)) };
 }
+/** 굵기가 다른 낱말을 이어서 적을 자리를 정한다. 낱말 가운데에서는 줄을 바꾸지 않고, 넘치면 끝을 … 로 줄인다.
+    words: [[글, 굵기]]. 자리를 한 번만 정해 두고 draw 로 여러 번 그린다. rows 는 줄 수, cut 은 줄여 적었는지 */
+export function flow(g, words, { w, size = 26, min = 20, lines = 2, lead = 1.24 }) {
+  let s = size, rows; const wide = (text, weight) => { g.font = `${weight} ${s}px ${FONT}`; return g.measureText(text).width; };
+  for (; ; s -= 1) {
+    rows = [[]]; let x = 0;
+    for (const [text, weight] of words) { const t = wide(text, weight), gap = rows.at(-1).length ? s * .27 : 0; if (gap && x + gap + t > w) { rows.push([]); x = 0; } else x += gap; rows.at(-1).push({ text, weight, x, w: t }); x += t; }
+    if (rows.length <= lines || s <= min) break;
+  }
+  const cut = rows.length > lines; if (cut) { rows.length = lines; const row = rows.at(-1), dot = wide('…', 600); while (row.length > 1 && row.at(-1).x + row.at(-1).w + dot > w) row.pop(); row.at(-1).text = `${row.at(-1).text.replace(/[,.]$/, '')}…`; }
+  return { rows: rows.length, size: s, h: rows.length * s * lead, cut, draw(g, x, y, color) { g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'middle'; rows.forEach((row, i) => { for (const t of row) { g.font = `${t.weight} ${s}px ${FONT}`; g.fillText(t.text, x + t.x, y + (i + .54) * s * lead); } }); } };
+}
 export function round(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
 /** 색을 진하게(k<0) 또는 밝게(k>0), sat 배만큼 선명하게 */
 export function tone(color, k = 0, sat = 1, hue = 0) { const c = new THREE.Color(color), q = {}; c.getHSL(q, THREE.SRGBColorSpace); return `#${new THREE.Color().setHSL((q.h + hue + 1) % 1, clamp(q.s * sat, 0, 1), clamp(q.l + k, 0, 1), THREE.SRGBColorSpace).getHexString()}`; }

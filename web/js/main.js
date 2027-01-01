@@ -209,7 +209,7 @@ function openGroup(by, g, opt) {
 }
 function cartridge(by, g) {
   const mine = inGroup(by, g.id);
-  return { id: `g:${by}:${g.id}`, name: g.name, color: colorOf(g), seed: g.id, line: g.desc, count: `스킬 ${countText(mine)}`, go: mine.length === 1 ? '열기' : '꽂기', total: mine.length, skills: mine.map((s) => `s:${s.id}`), say: `${g.name}. ${g.desc}. ${countText(mine)}`, tip: [g.name, countText(mine), g.desc], press: () => openGroup(by, g) };
+  return { id: `g:${by}:${g.id}`, name: g.name, color: colorOf(g), seed: g.id, line: g.desc, count: `스킬 ${countText(mine)}`, go: mine.length === 1 ? '열기' : '꽂기', total: mine.length, names: mine.map(nameOf), skills: mine.map((s) => `s:${s.id}`), say: `${g.name}. ${g.desc}. ${countText(mine)}`, tip: [g.name, countText(mine), g.desc], press: () => openGroup(by, g) };
 }
 
 /** 스킬에 그 내용이 있을 때만 보여 준다 */
@@ -218,8 +218,9 @@ const firstWords = (s) => (s.installed ? `/${s.call}` : s.install);
 
 /** 게임기에서 어느 화면에서나 같은 일을 하는 단추 */
 const SYS = { x: { label: '스킬 찾기', press: () => openAsk() }, y: { label: '목록으로 보기', press: () => { setView('list'); apply(); } }, home: { label: '첫 화면으로', press: () => go('all') }, shot: { label: '설정', press: () => $('#look').showModal() } };
-/** 상자 안에서 옆에 있는 카트리지 */
-const beside_ = (by, id, k) => { const list = groupsOf(by).filter((g) => inGroup(by, g.id).length), g = list[(list.findIndex((x) => x.id === id) + k + list.length) % list.length]; return { label: `${k < 0 ? '앞' : '다음'} 카트리지. ${g.name}`, press: () => openGroup(by, g, { focusKey: !!document.activeElement?.closest?.('.scene-keys') }) }; };
+/** 상자 안에서 옆에 있는 카트리지. 스킬이 하나뿐이어도 그 스킬을 바로 열지 않고 카트리지 화면에 머문다.
+    스킬을 열어 버리면 L 과 R 의 뜻이 '다른 내용' 으로 바뀌어서 그 뒤의 카트리지로 넘어갈 수 없다 */
+const beside_ = (by, id, k) => { const list = groupsOf(by).filter((g) => inGroup(by, g.id).length), g = list[(list.findIndex((x) => x.id === id) + k + list.length) % list.length]; return { label: `${k < 0 ? '앞' : '다음'} 카트리지. ${g.name}`, press: () => go(by, g.id, { focusKey: !!document.activeElement?.closest?.('.scene-keys') }) }; };
 
 /** 지금 주소에서 게임기에 무엇을 보여 줄지 */
 function viewOf({ kind, id, group, skill, part }) {

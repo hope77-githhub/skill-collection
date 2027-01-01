@@ -34,9 +34,11 @@ export function everyLayout(counts, room) {
 
 /** 게임 화면 위쪽 이름 줄과 아래쪽 단추 안내 줄의 높이 */
 export const HEAD = 56, FOOT = 60;
+/** 모음집 화면에서 고른 스킬의 설명에 따로 내주는 높이. 넓은 액정은 단추 안내의 왼쪽이 비어 있어서 거기에 적으므로 0 이다 */
+export const noteRoom = ({ W, H, tall }) => (tall ? 84 : W >= 1200 ? 0 : H >= 500 ? 70 : 40);
 /** 게임 화면 속 지도: 스테이지를 뱀처럼 이어진 길에 놓는다. 넘치면 h 가 화면보다 커지고 걸어가면 따라 움직인다 */
 export function mapLayout(n, { W, H, tall }) {
-  const top = HEAD + 8, cols = tall ? (n < 4 ? 1 : n < 10 ? 2 : 3) : n < 4 ? n : n < 10 ? 3 : n <= 16 || W < 1200 ? 4 : 5, rows = Math.ceil(n / cols), cx = (W - 48) / cols, least = tall ? 168 : 146, room = H - top - FOOT - 12, cy = Math.max(least, Math.min(room / rows, 240)), all = Math.max(H, top + rows * cy + FOOT + 12), y0 = top + (all - top - FOOT - 12 - rows * cy) / 2;
+  const top = HEAD + 8, low = FOOT + noteRoom({ W, H, tall }), cols = tall ? (n < 4 ? 1 : n < 10 ? 2 : 3) : n < 4 ? n : n < 10 ? 3 : n <= 16 || W < 1200 ? 4 : 5, rows = Math.ceil(n / cols), cx = (W - 48) / cols, least = tall ? 168 : 146, room = H - top - low - 12, cy = Math.max(least, Math.min(room / rows, 240)), all = Math.max(H, top + rows * cy + low + 12), y0 = top + (all - top - low - 12 - rows * cy) / 2;
   const tw = Math.min(cx - 28, 300), th = Math.min(84, cy - 66);
   return { cols, rows, h: all, tw, th, tiles: Array.from({ length: n }, (_, i) => { const row = Math.floor(i / cols), k = i % cols, col = row % 2 ? cols - 1 - k : k; return { row, col, x: 24 + (col + .5) * cx, y: y0 + row * cy + cy - th / 2 - 12 }; }) };
 }

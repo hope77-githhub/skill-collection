@@ -154,7 +154,7 @@ export class Game {
     this.rack = v.carts.map((c, i) => { const old = this.inside?.id === c.id ? this.inside : null, g = old?.g ?? this.cartridge(c), q = Object.assign(old ?? {}, { ...c, g, cell: { x: L.cells[i].x + this.shift, y: L.cells[i].y, z: 0, rx: 0, ry: 0, rz: 0, s: 1 } }); if (!old) { S.set(g, q.cell); this.scene.add(g); if (lively) { S.set(g, { z: 2.6, y: q.cell.y + .5 }); S.to(g, { y: q.cell.y }, { dur: .42, delay: i * .025 }); S.to(g, { z: q.cell.z }, { dur: .42, delay: i * .025, ease: 'in' }); } } return q; });
     this.under = group({}); this.scene.add(this.under); this.pins = this.cards(v.pins); this.pins.forEach((q, i) => { q.cell = { x: L.cards[i].x + this.shift, y: L.cards[i].y, z: 0, rx: 0, ry: 0, rz: 0 }; S.set(q.g, q.cell); this.under.add(q.g); }); this.sig = this.sign(v);
   }
-  sign = (v) => `${v.carts.map((c) => `${c.id}${c.name}${c.total}`)}|${v.pins.map((c) => c.id + c.low)}`;
+  sign = (v) => `${v.carts.map((c) => `${c.id}${c.name}${c.names}`)}|${v.pins.map((c) => c.id + c.low)}`;
   rebuild() { const v = this.v; this.build(); this.show(v, { still: true }); }
   spreadAll(v) {
     const key = v.sections.map((s) => s.name + s.items.map((c) => c.id + c.low)).join() + this.room().w; if (this.board?.key === key) return; toss(this.board?.g); const L = everyLayout(v.sections.map((s) => s.items.length), this.room()), g = group({ y: FAR }), list = this.cards(v.sections.flatMap((s) => s.items));
@@ -175,11 +175,14 @@ export class Game {
     clearTimeout(this.soon); this.soon = setTimeout(() => { const was = this.size; if (this.choose() !== was && this.size.W !== was.W) { this.rebuild(); return; } this.size = was; if (this.moved(this.v) || this.v.level === 'every') this.rebuild(); }, 160);
   }
   // ------------------------------------------------ 꽂고 빼기
+  /** 이번에 사이트를 연 뒤로 한 번이라도 꽂아 본 카트리지. 처음 한 번만 긴 장면을 보여 준다 */
+  seen = new Set();
   mouth() { const c = this.home.con, s = c.s; return { x: c.x, y: c.y + (this.size.bh / 2 - .17) * s, z: .3 * s, rx: 0, ry: 0, rz: 0, s }; }
   insert(q, still) {
-    if (this.inside === q) return 0; const S = this.stage, out = this.eject(), m = this.mouth(); this.inside = q; S.halt(q.g); if (still || S.calm) { S.set(q.g, m); return 0; } const a = out ? .18 : 0;
+    if (this.inside === q) return 0; const S = this.stage, out = this.eject(), m = this.mouth(); this.inside = q; S.halt(q.g); if (still || S.calm) { S.set(q.g, m); return 0; } const a = out ? .18 : 0, y = this.con.userData.y;
+    if (this.seen.has(q.id)) { S.to(q.g, { x: m.x, y: m.y + 1.3 * m.s, z: m.z, rx: 0, rz: 0, s: m.s }, { dur: .2, delay: a * .8, ease: 'inOut' }); S.to(q.g, { y: m.y }, { dur: .1, delay: a * .8 + .2, ease: 'in' }); S.after('clack', a * .8 + .28, () => play('slot')); S.halt(this.con); S.to(this.con, { y: y - .05 }, { dur: .04, delay: a * .8 + .3 }); S.to(this.con, { y }, { dur: .16, delay: a * .8 + .34, ease: 'back' }); return a * .8 + .3; }
     play('lift'); S.to(q.g, { z: 2, rx: -.16, rz: 0 }, { dur: .24, delay: a }); S.to(q.g, { x: m.x, s: m.s }, { dur: .5, delay: a + .12, ease: 'inOut' }); S.to(q.g, { y: m.y + 1.62 * m.s }, { dur: .5, delay: a + .12, ease: 'inOut' }); S.to(q.g, { z: m.z, rx: 0 }, { dur: .2, delay: a + .58, ease: 'inOut' }); S.to(q.g, { y: m.y + .34 * m.s }, { dur: .17, delay: a + .76 }); S.to(q.g, { y: m.y }, { dur: .09, delay: a + .97, ease: 'in' });
-    const y = this.con.userData.y; S.after('clack', a + .96, () => play('slot')); S.halt(this.con); S.to(this.con, { y: y - .07 }, { dur: .05, delay: a + 1.05 }); S.to(this.con, { y }, { dur: .24, delay: a + 1.11, ease: 'back' }); return a + 1.1;
+    S.after('clack', a + .96, () => play('slot')); S.halt(this.con); S.to(this.con, { y: y - .07 }, { dur: .05, delay: a + 1.05 }); S.to(this.con, { y }, { dur: .24, delay: a + 1.11, ease: 'back' }); return a + 1.1;
   }
   eject() { const q = this.inside, S = this.stage; if (!q) return false; const m = this.mouth(); this.inside = null; play('out'); S.halt(q.g); if (!this.rack.includes(q)) { S.to(q.g, { y: m.y + 9 }, { dur: .4, ease: 'in', done: () => toss(q.g) }); return true; } S.to(q.g, { y: m.y + 1.4 * m.s }, { dur: .2 }); S.to(q.g, { z: 2 }, { dur: .2, delay: .14 }); S.to(q.g, { x: q.cell.x, y: q.cell.y + this.lift, s: 1 }, { dur: .5, delay: .24, ease: 'inOut' }); S.to(q.g, { z: q.cell.z }, { dur: .2, delay: .72, ease: 'in', done: () => this.rest(q) }); return true; }
   tap(id) {
@@ -202,9 +205,10 @@ export class Game {
   }
   redraw() { if (!this.screen || this.stage.runs.has('lcd') || this.stage.runs.has('power')) return; this.lcd.draw(this.screen); this.stage.wake(); }
   power(on) { this.lcd.look.on.value = on; this.M.led.emissiveIntensity = on ? 2.2 : 0; }
-  /** 전원이 꺼졌다 켜지며 표지를 보여 준 다음 첫 장면으로 들어간다. 걸리는 시간을 돌려준다 */
+  /** 전원이 꺼졌다 켜지며 표지를 보여 준 다음 첫 장면으로 들어간다. 본 카트리지이면 끄지 않고 바로 첫 장면을 연다. 걸리는 시간을 돌려준다 */
   boot(q, scene, wait) {
-    const S = this.stage, L = this.lcd, face = cover(L, q.name, q.color, q.seed); this.screen = scene; if (S.calm) { this.power(1); L.draw(scene); return 0; } S.runs.delete('lcd'); S.run('dim', .12, (t) => this.power(1 - t), {});
+    const S = this.stage, L = this.lcd, face = cover(L, q.name, q.color, q.seed); this.screen = scene; if (S.calm) { this.power(1); L.draw(scene); return 0; } S.runs.delete('lcd');
+    if (this.seen.has(q.id)) { this.power(1); S.run('lcd', .24, (t) => L.draw(scene, { mask: t }), { delay: wait, ease: 'out', done: () => L.draw(this.screen) }); return wait + .24; } this.seen.add(q.id); S.run('dim', .12, (t) => this.power(1 - t), {});
     S.run('power', .34, (t) => this.power(t), { delay: wait, done: () => {} }); S.run('face', .01, () => { L.draw(face); play('boot'); }, { delay: wait, ease: 'linear' }); S.run('lcd', .76, (t, p) => (p < .48 ? L.draw(face, { mask: 1 - p / .48 }) : L.draw(scene, { mask: (p - .48) / .52 })), { delay: wait + .95, ease: 'linear', done: () => L.draw(this.screen) }); return wait + 1.5;
   }
   toPanel(p) { const S = this.size, q = this.con.worldToLocal(p.clone()); return [(q.x - S.sx + S.sw / 2) / S.sw * S.W, (S.sy + S.sh / 2 - q.y) / S.sh * S.H]; }
@@ -224,7 +228,7 @@ export class Game {
     for (const q of [...this.rack, ...this.pins]) { q.cell.x += by; if (q === this.inside) continue; if (soft) S.to(q.g, { x: q.cell.x }, { dur: .3 }); else q.g.position.x = q.cell.x; } S.wake(); return true;
   }
   walk(to, then) {
-    const m = this.map, S = this.stage, T = m.lay.tiles, a = m.pos, n = Math.abs(to - a); if (!n) { then?.(); return; } const beside = T[a].col === T[to].col && Math.abs(T[a].row - T[to].row) === 1, path = beside ? [T[a], T[to]] : Array.from({ length: n + 1 }, (_, i) => T[a + Math.sign(to - a) * i]), L = path.length - 1, roll = m.roll, goal = m.follow(T[to].y); m.pos = to; play('walk');
+    const m = this.map, S = this.stage, T = m.lay.tiles, a = m.pos, n = Math.abs(to - a); if (!n) { then?.(); return; } const beside = T[a].col === T[to].col && Math.abs(T[a].row - T[to].row) === 1, path = beside ? [T[a], T[to]] : Array.from({ length: n + 1 }, (_, i) => T[a + Math.sign(to - a) * i]), L = path.length - 1, roll = m.roll, goal = m.follow(T[to].y); m.pos = to; if (this.hot.id !== this.v.stages[to].id) this.hot.id = null; play('walk');
     S.run('walk', Math.min(.2 + L * .09, .8), (t, q) => { const f = q * L, i = Math.min(Math.floor(f), L - 1), k = f - i, p = path[i], o = path[i + 1]; m.at = { x: mix(p.x, o.x, k), y: mix(p.y, o.y, k), up: Math.abs(Math.sin(f * Math.PI)) * 14, step: q < 1 ? 1 + Math.floor(q * L * 4) : 0, left: o.x < p.x - 1 }; m.roll = mix(roll, goal, t); this.redraw(); }, { ease: 'inOut', done: () => { this.memo.set(this.v.cart, to); then?.(); } });
   }
   steer(id) {
@@ -241,9 +245,9 @@ export class Game {
   }
   setHits(ids) { this.hits = ids ? new Set(ids.map((i) => `s:${i}`)) : null; if (!this.v) return; if (ids?.length) this.aim(this.rack.find((q) => q.skills.includes(`s:${ids[0]}`)), true); for (const q of [...this.rack ?? [], ...this.pins ?? [], ...this.board?.list ?? []]) if (q !== this.inside && !this.stage.moves.has(q.g)) this.rest(q); this.redraw(); }
   /** 카트리지와 내 자리 카드를 제자리에 두거나 화면 밖으로 비켜 둔다 */
-  aside(far, still) {
+  aside(far, still, quick) {
     const S = this.stage, was = this.lift; this.lift = far ? AWAY : 0; if (this.lift === was && !still) return;
-    for (const q of [...this.rack, ...this.pins]) if (q !== this.inside) { const pose = { y: q.cell.y + this.lift, z: q.cell.z, rx: 0, rz: 0 }; if (still) S.set(q.g, pose); else S.to(q.g, pose, { dur: far ? .55 : .7, delay: far ? .1 : .12, ease: far ? 'in' : 'out' }); }
+    for (const q of [...this.rack, ...this.pins]) if (q !== this.inside) { const pose = { y: q.cell.y + this.lift, z: q.cell.z, rx: 0, rz: 0 }; if (still) S.set(q.g, pose); else S.to(q.g, pose, { dur: quick ? .34 : far ? .55 : .7, delay: quick ? 0 : far ? .1 : .12, ease: far ? 'in' : 'out' }); }
   }
   rest(q, over) { if (q === this.inside || !q.cell || this.lift) return; const hit = this.hits && (q.skills ? q.skills.some((s) => this.hits.has(s)) : this.hits.has(q.id)), c = q.cell, big = !!q.skills; over ||= !this.hits && this.v.level === 'home' && q === this.chosen; this.stage.to(q.g, over ? { y: c.y + .05, z: c.z + (big ? .62 : .34), rx: big ? .2 : .16, rz: big ? .035 : 0 } : hit ? { y: c.y + .03, z: c.z + (big ? .46 : .24), rx: .14, rz: 0 } : { y: c.y, z: c.z, rx: 0, rz: 0 }, { dur: over || hit ? .3 : .24, ease: over || hit ? 'back' : 'out' }); }
   thing(q) {
@@ -253,7 +257,7 @@ export class Game {
   show(v, { focus, still } = {}) {
     const S = this.stage, was = this.v, first = !was, held = this.host.contains(document.activeElement) && document.activeElement.matches(':focus-visible'); this.v = v; if (first) this.build(); else if (this.sig !== this.sign(v) || this.moved(v)) this.furnish(v, was.level === 'home' && v.level === 'home' && !still); S.setPicks([]); for (const k of ['walk', 'hop', 'power', 'face', 'dim', 'clack']) S.runs.delete(k); this.hot.id = null; const now = first || still, L = this.lcd;
     if (v.level === 'every') this.spreadAll(v); if (v.cart) this.pickId = v.cart; const cart = v.cart && this.rack.find((q) => q.id === v.cart), same = this.inside && this.inside === cart; let wait = 0;
-    const deep = v.level === 'group' || v.level === 'skill'; if (!deep) this.aside(false, now); if (!cart) { if (this.inside) this.eject(); } else if (!same) wait = this.insert(cart, now); if (deep) this.aside(true, now); this.view = this.views(v); S.look_(this.view, now ? 0 : same ? .7 : 1, { delay: 0 });
+    const deep = v.level === 'group' || v.level === 'skill', quick = !!cart && this.seen.has(cart.id); if (!deep) this.aside(false, now); if (!cart) { if (this.inside) this.eject(); } else if (!same) wait = this.insert(cart, now); if (deep) this.aside(true, now, quick); this.view = this.views(v); S.look_(this.view, now ? 0 : same ? .7 : quick ? .5 : 1, { delay: 0 });
     const part = v.level === 'skill' ? v.part : null, from = was?.level === 'skill' && v.level === 'skill' && was.skill.id === v.skill.id ? was.part : null, K = v.keys ?? {}, picks = [];
     if (v.level === 'home' || v.level === 'every') {
       this.map = this.level = null; const scene = this.front(), open_ = () => this.chosen.press();
@@ -263,7 +267,8 @@ export class Game {
     } else if (v.level === 'group') {
       const m = world(L, { name: cart.name, color: cart.color, list: v.stages, hint: v.hints(this.tall), hot: this.hot, hits: { has: (i) => this.hits?.has(i) } }); m.id = v.cart; const pos = clamp(this.memo.get(v.cart) ?? 0, 0, v.stages.length - 1); m.pos = pos; m.at = { x: m.lay.tiles[pos].x, y: m.lay.tiles[pos].y }; m.roll = m.follow(m.lay.tiles[pos].y); this.map = m; this.level = null; if (held && !focus?.some((f) => v.stages.some((x) => x.id === f))) focus = [v.stages[pos].id];
       if (now) { this.power(1); this.put(m); } else if (same) { this.power(1); this.put(m, 'iris'); } else this.boot(cart, m, wait + .1);
-      const go = (i) => { const s = v.stages[i]; this.walk(i, () => { play('enter'); s.press(); }); }; picks.push(...v.stages.map((s, i) => this.spot(s.id, s.say, () => go(i), { tip: s.tip, reveal: () => { m.roll = m.follow(m.lay.tiles[i].y); this.redraw(); } })), ...this.wheel(), this.knob('a', '고른 스킬 열기', () => go(m.pos)), this.knob('start', '고른 스킬 열기', () => go(m.pos)), this.knob('b', '뒤로', () => this.leave()), this.knob('l', K.l.label, K.l.press), this.knob('r', K.r.label, K.r.press), this.knob('select', K.r.label, K.r.press), ...this.sides(v), ...this.soft({ a: () => go(m.pos), b: () => this.leave(), r: K.r.press }));
+      // 손가락은 올려 둘 수가 없어서, 처음 누르면 고양이만 걸어가 설명을 보여 주고 다시 누르면 연다
+      const go = (i) => { const s = v.stages[i]; this.walk(i, () => { play('enter'); s.press(); }); }; picks.push(...v.stages.map((s, i) => this.spot(s.id, s.say, (_, by) => (by === 'touch' && i !== m.pos ? this.walk(i) : go(i)), { tip: s.tip, reveal: () => { m.roll = m.follow(m.lay.tiles[i].y); this.redraw(); } })), ...this.wheel(), this.knob('a', '고른 스킬 열기', () => go(m.pos)), this.knob('start', '고른 스킬 열기', () => go(m.pos)), this.knob('b', '뒤로', () => this.leave()), this.knob('l', K.l.label, K.l.press), this.knob('r', K.r.label, K.r.press), this.knob('select', K.r.label, K.r.press), ...this.sides(v), ...this.soft({ a: () => go(m.pos), b: () => this.leave(), r: K.r.press }));
     } else {
       this.memo.set(v.cart, Math.max(0, v.at ?? 0)); if (this.map && this.map.id !== v.cart) this.map = null;
       const story = (p) => p === 'use' || p === 'how', s = { ...v.skill, field: cart?.color ?? v.skill.color, hint: v.hints(this.tall), hot: this.hot }; let scene = this.screen, how = null;

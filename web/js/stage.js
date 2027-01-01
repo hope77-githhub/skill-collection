@@ -135,15 +135,15 @@ export class Stage {
       if (down) { if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.far = true; if (down.far && !this.ondrag?.(down.last - e.clientY, down.side - e.clientX)) this.scroll(down.pan - (e.clientY - down.y) * this.c.H / innerHeight); down.last = e.clientY; down.side = e.clientX; if (down.far) { if (this.hot) this.hover(null); return; } }
       if (e.target !== c) { if (this.hot) this.hover(null); return; } aim(e); if (e.pointerType === 'mouse') this.hover(this.under());
     });
-    addEventListener('pointerup', (e) => { const d = down; down = null; if (!d || d.far || e.target !== c || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) return; aim(e); const p = this.under(); if (p) { this.byKey = false; p.pick.act(p.hit); } });
+    addEventListener('pointerup', (e) => { const d = down; down = null; if (!d || d.far || e.target !== c || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) return; aim(e); const p = this.under(); if (p) { this.byKey = false; p.pick.act(p.hit, e.pointerType); } });
     c.addEventListener('wheel', (e) => { e.preventDefault(); if (this.onwheel?.(Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY)) { this.scene.updateMatrixWorld(); aim(e); this.hover(this.under()); return; } this.scroll(this.pan + e.deltaY * this.c.H / innerHeight); if (e.target === c) { aim(e); this.hover(this.under()); } }, { passive: false });
   }
-  /** list: { id, label, obj, test(닿은 곳), corners(), act, over(켜짐), x, y, quiet }. 마우스, 손가락, 탭 키로 모두 누를 수 있다. quiet 는 탭 키로는 건너뛴다. */
+  /** list: { id, label, obj, test(닿은 곳), corners(), act(닿은 곳, 마우스인지 손가락인지), over(켜짐), x, y, quiet }. 마우스, 손가락, 탭 키로 모두 누를 수 있다. quiet 는 탭 키로는 건너뛴다. */
   setPicks(list, focus) {
     this.hover(null); this.picks = list; this.kb = null; this.ringEl.hidden = true;
     this.list.replaceChildren(...list.filter((p) => !p.quiet).map((p) => {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = p.label; b.dataset.key = p.id; b.onclick = () => { this.byKey = true; p.act(); };
-      b.onfocus = () => { if (!b.matches(':focus-visible')) return; this.kb = p; p.over?.(true); this.reveal(p); this.wake(); }; b.onblur = () => { if (this.kb === p) { this.kb = null; this.ringEl.hidden = true; } p.over?.(false); this.wake(); }; p.button = b; return b;
+      b.onfocus = () => { if (!b.matches(':focus-visible')) return; this.kb = p; p.over?.(true); this.reveal(p); if (!p.test) { this.aim(); this.ontip?.(p, this.box(p)); } this.wake(); }; b.onblur = () => { if (this.kb === p) { this.kb = null; this.ringEl.hidden = true; this.ontip?.(null); } p.over?.(false); this.wake(); }; p.button = b; return b;
     }));
     for (const id of focus ?? []) { const p = list.find((x) => x.id === id && x.button); if (p) { p.button.focus({ preventScroll: true }); break; } }
   }
