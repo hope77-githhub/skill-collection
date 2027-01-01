@@ -3,42 +3,46 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>내 스킬 우주</title>
-  <meta name="theme-color" content="#0b0b10">
+  <title>스킬컬렉션</title>
+  <meta name="theme-color" content="#1d6a68">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="vendor/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="vendor/fonts/orbit.css">
   <link rel="stylesheet" href="css/transitions.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body data-view="space">
+<body data-view="keys" data-level="home" data-look="candy">
   <a class="skip" href="#ask-input">하고 싶은 일 입력으로 건너뛰기</a>
 
-  <div id="boot" class="boot"><p>우주를 여는 중이에요.</p><p>이 화면이 계속 보이면 파일을 직접 연 거예요. 터미널의 <b>ai_skill</b> 폴더에서 <b>python3 main.py</b>를 실행한 다음 <b>http://127.0.0.1:8530</b>으로 들어와 주세요.</p></div>
+  <div id="boot" class="boot"><p>키보드를 꺼내는 중이에요.</p><p>이 화면이 계속 보이면 파일을 직접 연 거예요. 터미널의 <b>ai_skill</b> 폴더에서 <b>python3 main.py</b>를 실행한 다음 <b>http://127.0.0.1:8530</b>으로 들어와 주세요.</p></div>
+
+  <header class="top">
+    <h1 class="title"><button type="button" id="home" title="첫 화면으로">스킬컬렉션</button></h1>
+    <nav id="crumbs" class="crumbs" aria-label="지금 위치" hidden></nav>
+    <p id="count" class="count"></p>
+    <div class="tools">
+      <div class="tabs by" role="group" aria-label="묶는 기준">
+        <span class="tabs-pill" aria-hidden="true"></span>
+        <button type="button" data-group="use" aria-pressed="true">쓰임새별</button>
+        <button type="button" data-group="from" aria-pressed="false">모음집별</button>
+      </div>
+      <div class="tabs view" role="group" aria-label="보기 방식">
+        <span class="tabs-pill" aria-hidden="true"></span>
+        <button type="button" data-view-to="keys" aria-pressed="true">키보드</button>
+        <button type="button" data-view-to="list" aria-pressed="false">목록</button>
+      </div>
+      <button type="button" class="ghost t-press" id="look-open" aria-label="꾸미기"><span class="long">꾸미기</span><span class="swatch" aria-hidden="true"></span></button>
+      <button type="button" class="ghost t-press" id="guide-open" aria-label="스킬 보는 법"><span class="long">보는 법</span><span class="short" aria-hidden="true">?</span></button>
+    </div>
+  </header>
+
+  <nav id="index" class="index" aria-label="다른 묶음"></nav>
 
   <div id="pages" class="pages t-page-slide" data-page="1">
     <div class="t-page" data-page-id="1">
       <div id="space" class="space"></div>
-      <div id="labels" class="labels" aria-hidden="true"></div>
     </div>
-    <main id="list" class="list t-page" data-page-id="2" inert></main>
+    <main id="list" class="list t-page" data-page-id="2" inert><div id="list-body"></div></main>
   </div>
-
-  <header class="top">
-    <h1 class="title"><button type="button" id="home" title="전체 스킬 보기">내 스킬 우주</button></h1>
-    <p id="count" class="count"></p>
-    <div class="tools">
-      <button type="button" class="ghost motion t-press" id="motion" aria-pressed="false"></button>
-      <div class="tabs" role="group" aria-label="보기 방식">
-        <span class="tabs-pill" aria-hidden="true"></span>
-        <button type="button" data-view-to="space" aria-pressed="true">우주</button>
-        <button type="button" data-view-to="list" aria-pressed="false">목록</button>
-      </div>
-      <button type="button" class="ghost t-press" id="guide-open" aria-label="스킬 보는 법"><span class="long">스킬 보는 법</span><span class="short" aria-hidden="true">?</span></button>
-    </div>
-  </header>
-
-  <nav id="index" class="index" aria-label="모음집별 스킬"></nav>
 
   <aside id="panel" class="panel t-panel-slide" data-open="false" aria-label="스킬 설명" inert></aside>
 
@@ -61,7 +65,20 @@
     <p>스킬은 Claude에게 주는 작업 지침서예요. 이름을 외우지 않아도 돼요. 하고 싶은 일을 적으면 맞는 스킬을 찾아 드려요.</p>
     <div id="guide-body"></div>
     <h3>화면 조작</h3>
-    <p>끌면 돌아가고, 휠이나 두 손가락으로 가까워져요. 모음집을 누르면 그 안의 스킬이 보이고, 스킬을 누르면 설명이 열려요. <kbd>Esc</kbd>는 한 단계 뒤로, <kbd>/</kbd>는 바로 입력하기예요.</p>
+    <p>묶음 키를 누르면 그 안의 스킬이 나오고, 스킬 키를 누르면 켜는 법과 일하는 순서를 볼 수 있어요. 아는 스킬은 이름을 일부만 적어도 바로 찾아요. 글쇠로는 <kbd>화살표</kbd>로 키를 옮기고 <kbd>Enter</kbd>로 눌러요. <kbd>Esc</kbd>는 한 단계 뒤로, <kbd>/</kbd>는 바로 입력하기예요.</p>
+    <form method="dialog"><button class="primary t-press">닫기</button></form>
+  </dialog>
+
+  <dialog id="look" class="sheet" aria-labelledby="look-title">
+    <h2 id="look-title">꾸미기</h2>
+    <p>고른 것은 이 브라우저에 기억해 둬요.</p>
+    <h3>키캡 색</h3>
+    <div class="looks" role="group" aria-label="키캡 색">
+      <button type="button" class="t-press" data-look-to="candy" aria-pressed="false"><i class="sw-candy" aria-hidden="true"></i><strong>사탕</strong><span>쓰임새마다 색이 달라요</span></button>
+      <button type="button" class="t-press" data-look-to="milk" aria-pressed="false"><i class="sw-milk" aria-hidden="true"></i><strong>우유</strong><span>하얀 키에 글자만 색이 있어요</span></button>
+      <button type="button" class="t-press" data-look-to="night" aria-pressed="false"><i class="sw-night" aria-hidden="true"></i><strong>밤</strong><span>어두운 방에서 눈이 편해요</span></button>
+    </div>
+    <label class="still"><input type="checkbox" id="still"> 움직임 없이 바로 바꾸기</label>
     <form method="dialog"><button class="primary t-press">닫기</button></form>
   </dialog>
 
@@ -72,6 +89,7 @@
     <form method="dialog"><button class="primary t-press">닫기</button></form>
   </dialog>
 
+  <div id="tip" class="tip" aria-hidden="true" hidden></div>
   <div id="toast" class="toast t-toast" role="status"></div>
   <noscript><p class="noscript">이 페이지는 JavaScript가 켜져 있어야 볼 수 있어요.</p></noscript>
   <script type="module" src="js/main.js"></script>

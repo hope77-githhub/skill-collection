@@ -1,4 +1,4 @@
-"""내 스킬 우주: python main.py 로 켜고 Ctrl+C 로 끈다."""
+"""스킬컬렉션: python main.py 로 켜고 Ctrl+C 로 끈다."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def check_repos() -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="설치된 AI 스킬을 3D 우주로 보여 줍니다.")
+    ap = argparse.ArgumentParser(description="설치된 AI 스킬을 3D 키보드로 보여 줍니다.")
     ap.add_argument("--port", type=int, default=int(os.environ.get("AI_SKILL_PORT", PORT)))
     ap.add_argument("--no-browser", action="store_true", help="브라우저를 자동으로 열지 않기")
     ap.add_argument("--check-repos", action="store_true", help="설치한 저장소에 스킬이 더 있는지 GitHub에서 확인하고 끝내기")
@@ -57,7 +57,7 @@ def main() -> int:
         print(f"{args.port} 포트를 다른 프로그램이 쓰고 있어요. 다른 번호로 켜 보세요: python main.py --port {args.port + 1}")
         return 1
 
-    print(f"내 스킬 우주: {url}  (끄려면 Ctrl+C)")
+    print(f"스킬컬렉션: {url}  (끄려면 Ctrl+C)")
     if open_browser:
         threading.Timer(0.4, webbrowser.open, [url]).start()
     try:

@@ -1,9 +1,10 @@
 import http.client
 import json
+import re
 import threading
 import unittest
 
-from server.app import make_server
+from server.app import WEB, make_server
 
 
 class AppTest(unittest.TestCase):
@@ -44,6 +45,24 @@ class AppTest(unittest.TestCase):
     def test_source_takes_ids_not_paths(self):
         self.assertEqual(self.get("/api/source?id=/etc/passwd")[0], 404)
         self.assertEqual(self.get("/api/source?id=loop")[0], 404)  # 내장 스킬은 파일이 없다
+
+    def test_every_file_the_page_uses_exists(self):
+        todo, seen = ["index.html"], set()
+        while todo:
+            name = todo.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            status, body = self.get("/" + name)
+            self.assertEqual(status, 200, name)
+            if "vendor" in name or not name.endswith((".html", ".css", ".js")):
+                continue
+            text = body.decode("utf-8")
+            used = re.findall(r'(?:src|href)="([^"#:]+)"|url\(\'([^\'#:]+)\'\)|from \'([^\']+)\'', text)
+            base = (WEB / name).parent
+            todo += [(base / next(filter(None, u))).resolve().relative_to(WEB).as_posix() for u in used]
+        self.assertIn("vendor/three/three.module.min.js", seen)
+        self.assertIn("vendor/fonts/PretendardVariable.woff2", seen)
 
 
 if __name__ == "__main__":
